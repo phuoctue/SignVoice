@@ -92,6 +92,7 @@ void main() {
     final calls = <MethodCall>[];
     messenger.setMockMethodCallHandler(tts, (call) async {
       calls.add(call);
+      if (call.method == 'isLanguageInstalled') return true;
       if (call.method == 'isLanguageAvailable') return call.arguments == 'vi';
       return 1;
     });
@@ -132,6 +133,7 @@ void main() {
       final calls = <MethodCall>[];
       messenger.setMockMethodCallHandler(tts, (call) async {
         calls.add(call);
+        if (call.method == 'isLanguageInstalled') return true;
         if (call.method == 'isLanguageAvailable') return refreshed;
         if (call.method == 'getVoices') return [];
         if (call.method == 'getDefaultEngine') return 'installed.engine';
@@ -155,7 +157,8 @@ void main() {
   test('uses an installed Vietnamese engine if the current engine only supports another language', () async {
     var engine = 'chinese.engine';
     messenger.setMockMethodCallHandler(tts, (call) async {
-      if (call.method == 'isLanguageAvailable') {
+      if (call.method == 'isLanguageAvailable' ||
+          call.method == 'isLanguageInstalled') {
         return engine == 'vietnamese.engine';
       }
       if (call.method == 'getVoices') return [];
@@ -178,6 +181,7 @@ void main() {
     (tester) async {
       var installed = false, spoken = 0;
       messenger.setMockMethodCallHandler(tts, (call) async {
+        if (call.method == 'isLanguageInstalled') return true;
         if (call.method == 'isLanguageAvailable') return installed;
         if (call.method == 'getVoices') return [];
         if (call.method == 'getDefaultEngine') return 'engine';
@@ -280,6 +284,7 @@ void main() {
       final available = Completer<bool>();
       var spoken = false;
       messenger.setMockMethodCallHandler(tts, (call) async {
+        if (call.method == 'isLanguageInstalled') return true;
         if (call.method == 'isLanguageAvailable') {
           checking.complete();
           return available.future;
@@ -301,6 +306,7 @@ void main() {
     'a device synthesis failure is reported instead of a false success',
     () async {
       messenger.setMockMethodCallHandler(tts, (call) async {
+        if (call.method == 'isLanguageInstalled') return true;
         if (call.method == 'isLanguageAvailable') return true;
         if (call.method == 'speak') return 0;
         return 1;

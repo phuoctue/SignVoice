@@ -148,6 +148,7 @@ class AppState extends ChangeNotifier {
   }
 
   final List<String> sentence = [];
+  String sentenceSource = 'vi';
   final Set<String> favorites = {};
   final List<Conversation> history = [];
   String detectedSign = '', transcript = '';
@@ -622,6 +623,7 @@ class AppState extends ChangeNotifier {
       _restoreOwnerThemePrefs();
       if (_guestDraft?.id == accountId) {
         sentence.addAll(_guestDraft!.sentence);
+        sentenceSource = _guestDraft!.sentenceSource;
         transcript = _guestDraft!.transcript;
         transcriptDirection = _guestDraft!.transcriptDirection;
         detectedSign = _guestDraft!.detectedSign;
@@ -644,6 +646,7 @@ class AppState extends ChangeNotifier {
   ({
     String id,
     List<String> sentence,
+    String sentenceSource,
     String transcript,
     ConversationDirection transcriptDirection,
     String detectedSign,
@@ -657,6 +660,7 @@ class AppState extends ChangeNotifier {
       _guestDraft = (
         id: _accountId!,
         sentence: List.of(sentence),
+        sentenceSource: sentenceSource,
         transcript: transcript,
         transcriptDirection: transcriptDirection,
         detectedSign: detectedSign,
@@ -1217,7 +1221,11 @@ class AppState extends ChangeNotifier {
 
   void addWord(String word) {
     final text = word.trim();
-    if (text.isNotEmpty) update(() => sentence.add(text));
+    if (text.isEmpty) return;
+    update(() {
+      sentenceSource = 'vi';
+      sentence.add(text);
+    });
   }
 
   String get sentenceText {

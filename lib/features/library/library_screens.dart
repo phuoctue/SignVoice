@@ -386,6 +386,7 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
                   icon: Icons.volume_up,
                   onPressed: () {
                     state.update(() {
+                      state.sentenceSource = 'vi';
                       state.sentence
                         ..clear()
                         ..add(item.content);

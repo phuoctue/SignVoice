@@ -176,13 +176,16 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       _sentenceState = state;
       state?.addListener(_syncSentence);
     }
-    if (_translation.setInput(_currentSentence(state), notify: false)) {
-      unawaited(_speech.stop());
-    }
+    _syncSentence(notify: false);
   }
 
-  void _syncSentence() {
-    if (_translation.setInput(_currentSentence(_sentenceState))) {
+  void _syncSentence({String? to, bool notify = true}) {
+    if (_translation.setInput(
+      _currentSentence(_sentenceState),
+      from: _sentenceState?.sentenceSource ?? 'vi',
+      to: to,
+      notify: notify,
+    )) {
       unawaited(_speech.stop());
     }
   }
@@ -242,8 +245,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       _standaloneVoice = prefs.getString('sign_camera_voice_language') == 'en'
           ? 'en'
           : 'vi';
-      _translation.setInput(
-        _currentSentence(_sentenceState),
+      _syncSentence(
         to: prefs.getString('sign_camera_translation_language') == 'en'
             ? 'en'
             : 'vi',
@@ -1199,8 +1201,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       _mode = mode;
       _autoSpeak = speak;
       _standaloneVoice = voice;
-      _translation.setInput(
-        _currentSentence(_sentenceState),
+      _syncSentence(
         to: target,
         notify: false,
       );

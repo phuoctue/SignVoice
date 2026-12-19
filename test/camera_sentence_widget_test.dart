@@ -95,6 +95,7 @@ void main() {
     calls.clear();
     binding.defaultBinaryMessenger.setMockMethodCallHandler(tts, (call) async {
       calls.add(call);
+      if (call.method == 'isLanguageInstalled') return true;
       return call.method == 'isLanguageAvailable' ? true : 1;
     });
   });
@@ -108,6 +109,7 @@ void main() {
         call,
       ) async {
         calls.add(call);
+        if (call.method == 'isLanguageInstalled') return true;
         if (call.method == 'isLanguageAvailable') {
           return !'${call.arguments}'.startsWith(missing);
         }
@@ -326,6 +328,7 @@ void main() {
         call,
       ) async {
         calls.add(call);
+        if (call.method == 'isLanguageInstalled') return true;
         if (call.method == 'isLanguageAvailable') return voiceReady.future;
         return 1;
       });

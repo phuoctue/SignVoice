@@ -164,14 +164,22 @@ class CameraSentenceTranslation extends ChangeNotifier {
   CameraSentenceTranslation(this.translate);
   final TranslateSignSentence translate;
   List<String> words = const [];
+  String source = 'vi';
   String target = 'vi';
   String? text;
   TranslationFailure? error;
   bool busy = false;
   int revision = 0;
 
-  bool setInput(List<String> next, {String? to, bool notify = true}) {
-    if (listEquals(words, next) && (to == null || to == target)) return false;
+  bool setInput(List<String> next, {
+    String from = 'vi',
+    String? to,
+    bool notify = true,
+  }) {
+    if (source == from && listEquals(words, next) && (to == null || to == target)) {
+      return false;
+    }
+    source = from;
     words = List.unmodifiable(next);
     target = to ?? target;
     revision++;
@@ -195,7 +203,7 @@ class CameraSentenceTranslation extends ChangeNotifier {
     error = null;
     notifyListeners();
     try {
-      final result = await translate(words, 'vi', target);
+      final result = await translate(words, source, target);
       if (request != revision) return;
       text = result;
     } catch (failure) {

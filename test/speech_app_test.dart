@@ -58,45 +58,100 @@ void main() {
     },
   );
 
-  testWidgets(
-    'playback finds installed regional English and offers installation if missing',
-    (tester) async {
-      var installed = true;
-      final calls = <MethodCall>[];
-      messenger.setMockMethodCallHandler(tts, (call) async {
-        calls.add(call);
-        if (call.method == 'isLanguageAvailable') return false;
-        if (call.method == 'getVoices') {
-          return [
-            {'locale': 'vi-VN', 'name': 'Vi'},
-            {'locale': 'en-GB', 'name': 'British', 'notInstalled': !installed},
-          ];
-        }
-        return 1;
-      });
-      final state = AppState()
-        ..locale = const Locale('en')
-        ..addWord('Hello');
-      addTearDown(state.dispose);
-      await tester.pumpWidget(
-        AppScope(
-          state: state,
-          child: const MaterialApp(home: VoicePlaybackScreen()),
+  for (final available in [true, false]) {
+    testWidgets(
+      'regional English requires installed data (available: $available)',
+      (tester) async {
+        var installed = true;
+        final calls = <MethodCall>[];
+        messenger.setMockMethodCallHandler(tts, (call) async {
+          calls.add(call);
+          if (call.method == 'isLanguageAvailable') return available;
+          if (call.method == 'isLanguageInstalled') return false;
+          if (call.method == 'getVoices') {
+            return [
+              {'locale': 'vi-VN', 'name': 'Vi'},
+              {
+                'locale': 'en-US',
+                'name': 'American',
+                'features': 'embeddedTts\tnotInstalled\tfoo',
+              },
+              {
+                'locale': 'en-GB',
+                'name': 'British',
+                'features': installed
+                    ? 'embeddedTts'
+                    : 'embeddedTts\tnotInstalled',
+              },
+            ];
+          }
+          return 1;
+        });
+        final state = AppState()
+          ..locale = const Locale('en')
+          ..addWord('Hello');
+        addTearDown(state.dispose);
+        await tester.pumpWidget(
+          AppScope(
+            state: state,
+            child: const MaterialApp(home: VoicePlaybackScreen()),
+          ),
+        );
+        await tester.tap(find.byTooltip('Phát'));
+        await tester.pumpAndSettle();
+        expect(calls.singleWhere((c) => c.method == 'setVoice').arguments, {
+          'locale': 'en-GB',
+          'name': 'British',
+        });
+        installed = false;
+        await tester.tap(find.byTooltip('Phát'));
+        await tester.pumpAndSettle();
+        expect(find.text('Cài giọng tiếng Anh'), findsOneWidget);
+        expect(calls.where((c) => c.method == 'speak'), hasLength(1));
+        expect(calls.where((c) => c.method == 'setVoice'), hasLength(1));
+      },
+    );
+  }
+
+  testWidgets('English preview retains its source after a voice change', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'sign_sentence_translation_privacy_seen': true,
+    });
+    final state = AppState()..bindAccount('owner', asGuest: false);
+    addTearDown(state.dispose);
+    await state.setSpeechLanguage('en');
+    String? source;
+    await tester.pumpWidget(
+      AppScope(
+        state: state,
+        child: MaterialApp(
+          home: const VoiceSettingsScreen(),
+          onGenerateRoute: (_) => MaterialPageRoute<void>(
+            builder: (_) => LiveCameraScreen(
+              translateSentence: (words, from, to) async {
+                source = from;
+                return 'Xin chào';
+              },
+            ),
+          ),
         ),
-      );
-      await tester.tap(find.byTooltip('Phát'));
-      await tester.pumpAndSettle();
-      expect(calls.singleWhere((c) => c.method == 'setVoice').arguments, {
-        'locale': 'en-GB',
-        'name': 'British',
-      });
-      installed = false;
-      await tester.tap(find.byTooltip('Phát'));
-      await tester.pumpAndSettle();
-      expect(find.text('Cài giọng tiếng Anh'), findsOneWidget);
-      expect(calls.where((c) => c.method == 'speak'), hasLength(1));
-    },
-  );
+      ),
+    );
+    final preview = find.text('Nghe thử giọng đọc');
+    await tester.ensureVisible(preview);
+    await tester.tap(preview);
+    await tester.pumpAndSettle();
+    expect(state.sentence, ['Hello, welcome to SignVoice']);
+    await state.setSpeechLanguage('vi');
+    await tester.pumpAndSettle();
+    final translate = find.byKey(const ValueKey('camera-translate'));
+    await tester.ensureVisible(translate);
+    await tester.tap(translate);
+    await tester.pumpAndSettle();
+    expect(source, 'en');
+  });
 
   test('preview is split for the authenticated endpoint without changing original chips', () async {
     const greeting = 'Xin chào, chào mừng bạn đến với SignVoice';
@@ -169,12 +224,16 @@ void main() {
       });
       final state = AppState()
         ..bindAccount('owner', asGuest: false)
-        ..addWord('Hello');
+        ..addWord('xin chào');
       addTearDown(state.dispose);
       await state.setSpeechLanguage('en');
       String? language;
+      String? source;
       messenger.setMockMethodCallHandler(tts, (call) async {
         if (call.method == 'isLanguageAvailable') return true;
+        if (call.method == 'isLanguageInstalled') {
+          return call.arguments == 'en-US';
+        }
         if (call.method == 'setLanguage') language = call.arguments as String;
         return 1;
       });
@@ -183,8 +242,10 @@ void main() {
           state: state,
           child: MaterialApp(
             home: LiveCameraScreen(
-              translateSentence: (_, _, _) async =>
-                  throw ServerException(message: 'private diagnostic'),
+              translateSentence: (_, from, _) async {
+                source = from;
+                throw ServerException(message: 'private diagnostic');
+              },
             ),
           ),
         ),
@@ -204,7 +265,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('private diagnostic'), findsNothing);
-      expect(state.sentence, ['Hello']);
+      expect(source, 'vi');
+      expect(state.sentence, ['xin chào']);
     },
   );
 }

@@ -1042,6 +1042,7 @@ class VoiceSettingsScreen extends StatelessWidget {
               fill: true,
               onPressed: () {
                 state.update(() {
+                  state.sentenceSource = state.speechLanguage;
                   state.sentence
                     ..clear()
                     ..add(lookupAppLocalizations(

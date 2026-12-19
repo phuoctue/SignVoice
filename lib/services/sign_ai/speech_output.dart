@@ -30,6 +30,8 @@ class SpeechOutput {
   Future<bool> _tryVoice(String code) async {
     for (final language in [code == 'en' ? 'en-US' : 'vi-VN', code]) {
       if (await _tts.isLanguageAvailable(language) == true &&
+          (!canOpenVoiceSettings ||
+              await _tts.isLanguageInstalled(language) == true) &&
           await _tts.setLanguage(language) == 1) {
         return true;
       }
@@ -43,7 +45,9 @@ class SpeechOutput {
         final name = '${voice['name'] ?? ''}';
         if ((language == code || language.startsWith('$code-')) &&
             name.isNotEmpty &&
-            voice['notInstalled'] != true) {
+            !'${voice['features'] ?? ''}'
+                .split('\t')
+                .contains('notInstalled')) {
           final tag = locale.replaceAll('_', '-');
           await _tts.setLanguage(tag);
           if (await _tts.setVoice({'name': name, 'locale': tag}) == 1) {
