@@ -1469,10 +1469,8 @@ export async function persistAccountThemeSettings(
 ): Promise<boolean> {
   try {
     await patchSettings({
-      theme: prefs.themeMode,
-      themeMode: prefs.themeMode,
-      themeKey: prefs.themeKey,
-      backgroundMotion: prefs.backgroundMotion,
+      ...patch,
+      ...(patch.themeMode !== undefined && { theme: patch.themeMode }),
     });
     return true;
   } catch (err) {

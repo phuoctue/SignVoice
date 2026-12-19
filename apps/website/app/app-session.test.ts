@@ -3,6 +3,8 @@ import { test as nodeTest, type TestContext, type TestFn } from "node:test";
 import { accountMenuLinks } from "../lib/app-account-menu.ts";
 import { conversationsRead, earlyReads, insightsRead, progressRead, topicsRead, progressSummaryRead } from "../lib/app-reads.ts";
 import { appRoutes, appTitle, desktopRoutes, dictionaryBrowseRoute, mobileRoutes, visibleDesktopRoutes } from "../lib/app-routes.ts";
+import { isPublicThemePage, watchPublicTheme } from "../lib/account-theme.ts";
+import { ACCOUNT_THEME_SETTINGS_EVENT } from "../lib/display-prefs.ts";
 import { createAppSession } from "../lib/app-session.ts";
 import { safeReturn, sessionExpired, signedInDestination } from "../lib/auth-rules.ts";
 import { clearSessionHint, isMemberHint, publishSession, readSessionHints, rememberMember } from "../lib/auth-session.ts";
@@ -18,6 +20,49 @@ const fixtureToken = (tag: string) => jwtFor(tag === "fixture-b" ? "b".repeat(24
 const tokens = (accessToken: string) => success({ accessToken: accessToken.includes(".") ? accessToken : fixtureToken(accessToken), refreshToken: "unused-fixture" });
 const readObject = (value: unknown) => value && typeof value === "object" ? value : undefined;
 const test = (name: string, run: TestFn) => nodeTest(name, { timeout: 10_000 }, run);
+
+test("public navigation and reload restore only a verified member theme", async t => {
+  assert.equal(isPublicThemePage("/tu-dien/hello"), true);
+  assert.equal(isPublicThemePage("/"), true);
+  assert.equal(isPublicThemePage("/app/ho-so"), false);
+  assert.equal(isPublicThemePage("/dang-nhap"), false);
+  const { store } = displayFixture(t);
+  const browser = Object.assign(new EventTarget(), { localStorage: store });
+  Object.assign(globalThis, { window: browser });
+  let verified = 0;
+  t.mock.method(globalThis, "fetch", request(path => {
+    if (path.endsWith("/refresh")) return tokens("fixture");
+    if (path.endsWith("/me")) { verified++; return success(user); }
+    return success({ themeKey: "sen-hong", backgroundMotion: false });
+  }));
+  let owner: string | null = null;
+  const bind = (saver: { accountId: string | null }) => {
+    owner = saver.accountId;
+    return () => { owner = null; };
+  };
+  for (const visit of [1, 2]) {
+    store.setItem("flutter.user_role", '"member"');
+    store.setItem("flutter.user_id", JSON.stringify(user.id));
+    const loaded = new Promise<CustomEvent>(resolve =>
+      browser.addEventListener(ACCOUNT_THEME_SETTINGS_EVENT, event => resolve(event as CustomEvent), { once: true }));
+    const leave = watchPublicTheme(bind);
+    assert.equal(owner, null);
+    const { detail } = await loaded;
+    assert.equal(verified, visit);
+    assert.equal(owner, user.id);
+    assert.equal(detail.accountId, owner);
+    assert.equal(detail.settings.themeKey, "sen-hong");
+    store.removeItem("flutter.user_role");
+    browser.dispatchEvent(Object.assign(new Event("storage"), { key: "flutter.user_role" }));
+    assert.equal(owner, null);
+    leave();
+    const leaveGuest = watchPublicTheme(bind);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(owner, null);
+    assert.equal(verified, visit);
+    leaveGuest();
+  }
+});
 
 test("demo upload can wait 90 seconds while other requests retain the 15 second timeout", async t => {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"] });

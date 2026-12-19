@@ -1,9 +1,7 @@
 "use client";
 
 import { useLayoutEffect } from "react";
-import { record } from "../lib/auth-session";
-import { ApiError } from "../lib/app-session";
-import { persistAccountThemeSettings } from "../lib/themes";
+import { accountThemeSaver } from "../lib/account-theme";
 import { useAppAccount } from "./app-session-guard";
 import { useOptionalThemeAppearance } from "./theme-provider";
 
@@ -14,17 +12,7 @@ export function AccountThemeSync({ restorePrefs }: { restorePrefs: () => void })
 
   useLayoutEffect(() => {
     if (!bindAccountSaver || isGuest || !id) return;
-    const unbind = bindAccountSaver({
-      accountId: id,
-      isSignedIn: true,
-      save: (prefs, patch) =>
-        persistAccountThemeSettings(
-          (body) => request("/api/v1/users/settings", record, { method: "PATCH", body }),
-          prefs,
-          patch,
-          (err) => err instanceof ApiError && err.status === 400,
-        ),
-    });
+    const unbind = bindAccountSaver(accountThemeSaver(id, request));
     restorePrefs();
     return unbind;
   }, [bindAccountSaver, id, isGuest, request, restorePrefs]);

@@ -523,7 +523,7 @@ test("first paint ignores previously cached account palettes", () => {
 
 test("account theme sync scopes stale-read suppression to request + account and never reports rejected fields synced", async () => {
   // 1. Guest edit followed by client-side sign-in must NOT suppress the new account's settings read.
-  const guestEditSeq = markThemePreferenceEdited();
+  const guestEditSeq = markThemePreferenceEdited({ themeMode: "LIGHT" });
   assert.equal(
     shouldApplyAccountThemeSettings(
       decodeAccountThemeEventDetail({
@@ -543,7 +543,7 @@ test("account theme sync scopes stale-read suppression to request + account and 
 
   // 2. An edit AFTER a settings request started suppresses that stale response.
   const beforeEdit = getThemeEditSeq();
-  const afterEdit = markThemePreferenceEdited();
+  const afterEdit = markThemePreferenceEdited({ themeMode: "DARK" });
   assert.equal(
     shouldApplyAccountThemeSettings(
       decodeAccountThemeEventDetail({
@@ -589,7 +589,7 @@ test("account theme sync scopes stale-read suppression to request + account and 
     false,
   );
 
-  // 4. loadDisplayPrefs skips dispatching ACCOUNT_THEME_SETTINGS_EVENT if a theme edit happened mid-flight.
+  // 4. A mode edit preserves palette and motion across late reads, failed reads and reloads.
   const dispatched: unknown[] = [];
   const origWindow = (globalThis as { window?: unknown }).window;
   const origDoc = (globalThis as { document?: unknown }).document;
@@ -609,15 +609,33 @@ test("account theme sync scopes stale-read suppression to request + account and 
     },
   };
   try {
-    await loadDisplayPrefs(
-      async () => {
-        markThemePreferenceEdited();
-        return { fontSize: 16, themeKey: "sen-hong", themeMode: "DARK" };
-      },
-      () => true,
-      "user-a",
-    );
-    assert.equal(dispatched.length, 0);
+    for (const failed of [false, true]) {
+      const server = { themeKey: "sen-hong", themeMode: "LIGHT", theme: "LIGHT", backgroundMotion: false };
+      const snapshot = { ...server };
+      const loading = loadDisplayPrefs(async () => {
+        if (failed) throw new Error("offline");
+        return snapshot;
+      }, () => true, "user-a");
+      if (failed) await loading;
+      const patch = { themeMode: "DARK" } as const;
+      markThemePreferenceEdited(patch);
+      const local = { themeKey: "default", backgroundMotion: true, ...patch };
+      const saved = await persistAccountThemeSettings(async body => {
+        assert.deepEqual(body, { themeMode: "DARK", theme: "DARK" });
+        Object.assign(server, body);
+      }, local, patch, () => false);
+      assert.equal(saved, true);
+      await loading;
+      const expected = { themeKey: "sen-hong", themeMode: "DARK", backgroundMotion: false };
+      if (!failed) {
+        const late = decodeAccountThemeEventDetail(dispatched.pop());
+        assert.equal(late.editSeq, getThemeEditSeq());
+        assert.deepEqual({ ...local, ...late.settings }, expected);
+      }
+      assert.equal(dispatched.length, 0);
+      await loadDisplayPrefs(async () => server, () => true, "user-a");
+      assert.deepEqual(decodeAccountThemeEventDetail(dispatched.pop()).settings, expected);
+    }
 
     await loadDisplayPrefs(
       async () => ({ fontSize: 16, themeKey: "bien-xanh", themeMode: "DARK" }),
@@ -652,7 +670,7 @@ test("account theme sync scopes stale-read suppression to request + account and 
   const legacyModeOk = await persistAccountThemeSettings(
     async (body) => {
       modeCalls.push(body);
-      if ("themeKey" in body) throw { status: 400 };
+      if ("themeMode" in body) throw { status: 400 };
       return { theme: body.theme };
     },
     { themeKey: "sen-hong", themeMode: "DARK", backgroundMotion: false },

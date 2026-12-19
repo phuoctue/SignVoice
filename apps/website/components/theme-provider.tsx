@@ -1,5 +1,7 @@
 "use client";
 
+import { isPublicThemePage, watchPublicTheme } from "../lib/account-theme";
+import { usePathname } from "../lib/i18n/app-navigation";
 import { clearThemeCache } from "../lib/auth-session";
 import dynamic from "next/dynamic";
 import {
@@ -162,12 +164,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       ) {
         return;
       }
-      const incoming = payload.settings;
-      const next = {
-        themeKey: incoming.themeKey ?? defaultPrefs.themeKey,
-        themeMode: incoming.themeMode ?? defaultPrefs.themeMode,
-        backgroundMotion: incoming.backgroundMotion ?? defaultPrefs.backgroundMotion,
-      };
+      const next = { ...prefsRef.current, ...payload.settings };
       prefsRef.current = next;
       setPrefs(next);
     };
@@ -225,9 +222,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     };
   }, [resetTheme]);
 
+  const publicPage = isPublicThemePage(usePathname());
+  useLayoutEffect(() => {
+    if (publicPage) return watchPublicTheme(bindAccountSaver);
+  }, [publicPage, bindAccountSaver]);
+
   const updatePreferences = useCallback(async (patch: Partial<UserThemePreferences>) => {
     if (!activeAccountIdRef.current) return;
-    const seq = markThemePreferenceEdited();
+    const seq = markThemePreferenceEdited(patch);
     lastEditedSeqRef.current = seq;
     lastEditedAccountRef.current = activeAccountIdRef.current;
     const next: UserThemePreferences = {
