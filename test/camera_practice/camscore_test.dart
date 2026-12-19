@@ -193,6 +193,11 @@ void main() {
         expect(actual.passed(.5), isFalse);
         expect(actual.score, lessThan(.5));
         expect(actual.quality.penalties, isNot(contains('SUPPORT_HAND')));
+        if (row['query'].startsWith('rejectLandmarkNoise')) {
+          expect(actual.score, 0);
+          expect(actual.quality.usable, isFalse);
+          expect(actual.reasons, ['FROZEN_INPUT']);
+        }
       }
       // Literal web results, not expectations computed by the Dart matcher.
       expect(actual.score, closeTo(expected['score'], 1e-12));
