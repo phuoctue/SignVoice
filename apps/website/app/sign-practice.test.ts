@@ -159,9 +159,9 @@ test("invalid clips fail and low cadence receives graded feedback; pose is optio
 		else assert.ok(Number.isFinite(result.score) && result.score < (kind === "fps" ? threshold : .5), kind);
 	}
 });
-test("missing masks survive resampling, with conditional missing cost", () => {
+test("long gaps retain missing masks and conditional missing cost", () => {
 	const clip = raw();
-	clip.frames[3].hands[0] = null;
+	for (const frame of clip.frames.slice(2, 6)) frame.hands[0] = null;
 	const query = normalized(clip),
 		ref = normalized();
 	assert.equal(query.mask[12 * 134], 0);

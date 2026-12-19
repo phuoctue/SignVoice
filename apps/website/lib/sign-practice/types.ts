@@ -39,6 +39,8 @@ export interface NormalizedClip {
 	wristPalm?: number;
 	/** All wrists share shoulder coordinates, including short pose dropouts. */
 	shoulderAnchored?: boolean;
+	/** Hand coordinates include short bridges. Channels 132 and 133 retain detector presence. */
+	bridgedHands?: boolean;
 	frames: number;
 	dimensions: number;
 	fps: number;

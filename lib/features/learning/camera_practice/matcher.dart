@@ -168,6 +168,7 @@ NormalizedClip cropReference(NormalizedClip reference, (int, int) window) {
     frames: n,
     wristPalm: reference.wristPalm,
     shoulderAnchored: reference.shoulderAnchored,
+    bridgedHands: reference.bridgedHands,
     fps: fps,
     features: features,
     mask: mask,
@@ -304,6 +305,7 @@ NormalizedClip _clipWith(
   frames: c.frames,
   wristPalm: c.wristPalm,
   shoulderAnchored: c.shoulderAnchored,
+  bridgedHands: c.bridgedHands,
   fps: fps ?? c.fps,
   features: features ?? c.features,
   mask: mask ?? c.mask,
@@ -680,7 +682,9 @@ NormalizedClip repairHandGaps(NormalizedClip q) {
     final extent = math.max(.02, math.sqrt(energy / math.max(1, count)));
     for (var t = 0; t < clip.frames; t++) {
       for (var h = 0; h < 2; h++) {
-        features[t * 134 + 132 + h] = mask[t * 134 + h * 63 + 27] == 1 ? .4 : 0;
+        features[t * 134 + 132 + h] = mask[t * 134 + h * 63 + 27] == 1
+            ? (clip.bridgedHands ? clip.features[t * 134 + 132 + h] : .4)
+            : 0;
       }
       for (var d = 126; d < 130; d++) {
         features[t * 134 + d] = features[t * 134 + d] / extent * .15;
@@ -1200,7 +1204,7 @@ bool _hasPartialPose(NormalizedClip clip) =>
         count++;
         continue;
       }
-      // Never bridge a gap. Short strokes use up to half the run per average.
+      // Split only at unfilled gaps. Short strokes use up to half the run per average.
       final width = math.min(4, (t - start) ~/ 2);
       var sum = 0.0, low = double.infinity, high = double.negativeInfinity;
       for (var k = start; width > 0 && k < t; k++) {
@@ -1550,9 +1554,10 @@ MatchResult _scoreAgainst(
           forwardMotion >= .8 ||
           path >= .68 ||
           (path >= .57 && (hand >= .5 || visibility >= .8)) ||
-          // Short captures can be a few samples out of phase with a single stroke.
+          // Short captures and detector gaps can be a few samples out of phase with a single stroke.
           (minJoint == _minCroppedJointEvidence &&
-              query.capture.sourceFrames <= query.frames &&
+              (query.capture.sourceFrames <= query.frames ||
+                  query.bridgedHands) &&
               path >= .5 &&
               visibility >= .7 &&
               [1, -1].any(

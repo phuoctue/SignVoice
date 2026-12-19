@@ -18,6 +18,7 @@ NormalizedClip clipFrom(Map q) {
     frames: q['frames'],
     wristPalm: (q['wristPalm'] as num?)?.toDouble(),
     shoulderAnchored: q['shoulderAnchored'] ?? false,
+    bridgedHands: q['bridgedHands'] ?? false,
     fps: (q['fps'] as num).toDouble(),
     features: doubles(q['features']),
     mask: List<int>.from(q['mask']),
@@ -260,7 +261,7 @@ void main() {
     ]);
     expect(process.exitCode, 0, reason: process.stderr.toString());
     final rows = jsonDecode(process.stdout as String) as List;
-    expect(rows, hasLength(29 + 4 * 21));
+    expect(rows, hasLength(29 + 9 + 4 * 21));
     for (final row in rows) {
       final template = templateFrom(row['template']);
       final aspect = (row['aspect'] as num).toDouble();
@@ -302,6 +303,7 @@ void main() {
         row['capture']['durationMs'],
         reason: name,
       );
+      expect(clip.capture.maxHandGapMs, row['capture']['maxHandGapMs'], reason: name);
       for (final (i, q) in [clip, mirrorClip(clip)].indexed) {
         final result = matchSign(q, template);
         final web = row['results'][i];

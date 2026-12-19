@@ -1,6 +1,57 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'template.dart';
+
+// Keep raw detections for the D1 presence channels and capture gap policy.
+bool _bridgeHands(
+  List<List<List<double>>?> hands,
+  List<LandmarkSample> frames,
+) {
+  final n = frames.length;
+  final first = hands.indexWhere((h) => h != null),
+      last = hands.lastIndexWhere((h) => h != null);
+  // A flickering detector cannot establish a track by interpolation alone.
+  if (first >= last ||
+      (last - first > 4 && hands.nonNulls.length * 2 < last - first + 1)) {
+    return false;
+  }
+  var bridged = false;
+  for (var i = 0; i < n;) {
+    if (hands[i] != null) {
+      i++;
+      continue;
+    }
+    final start = i;
+    while (i < n && hands[i] == null) {
+      i++;
+    }
+    final left = start > 0 ? start - 1 : i;
+    final right = i < n ? i : left;
+    // Three missed samples at 15 fps span 133 ms, with one sample on either side.
+    if (i - start > 3 ||
+        frames[i - 1].timestampMs - frames[start].timestampMs > 150 ||
+        frames[start].timestampMs - frames[math.max(0, start - 1)].timestampMs >
+            150 ||
+        frames[math.min(n - 1, i)].timestampMs - frames[i - 1].timestampMs >
+            150) {
+      continue;
+    }
+    final a = hands[left]!, b = hands[right]!;
+    for (var j = start; j < i; j++) {
+      final weight = left == right
+          ? 0
+          : (frames[j].timestampMs - frames[left].timestampMs) /
+                (frames[right].timestampMs - frames[left].timestampMs);
+      hands[j] = [
+        for (var p = 0; p < 21; p++)
+          [for (var d = 0; d < 3; d++) a[p][d] + (b[p][d] - a[p][d]) * weight],
+      ];
+    }
+    bridged = true;
+  }
+  return bridged;
+}
 
 NormalizedClip normalizeClip(
   LandmarkClip clip, {
@@ -56,7 +107,7 @@ NormalizedClip normalizeClip(
     (palms.isEmpty ? .07 : palms[palms.length ~/ 2]) * 5,
   );
   final shoulders = <double>[];
-  final handValid = <List<bool>>[], poseValid = <bool>[];
+  final poseValid = <bool>[];
   var invalid =
       !clip.aspect.isFinite ||
       clip.aspect <= 0 ||
@@ -131,6 +182,22 @@ NormalizedClip normalizeClip(
       widths[j] = widths[held];
     }
   }
+  final hands = [
+    for (var s = 0; s < 2; s++)
+      [for (final frame in clip.frames) frame.hands[swap ? 1 - s : s]],
+  ];
+  var bridgedHands = false;
+  for (final track in hands) {
+    for (var t = 0; t < size; t++) {
+      final h = track[t];
+      if (h != null && (h.length != 21 || !h.every(point))) {
+        invalid = true;
+        track[t] = null;
+      }
+    }
+    bridgedHands |= _bridgeHands(track, clip.frames);
+  }
+  bool observed(int t, int s) => clip.frames[t].hands[swap ? 1 - s : s] != null;
   for (var t = 0; t < size; t++) {
     final frame = clip.frames[t], offset = t * 134;
     final nose = frame.pose[0], anchor = anchors[t], width = widths[t];
@@ -139,18 +206,10 @@ NormalizedClip normalizeClip(
       mask[offset + d] = v.isFinite ? 1 : 0;
     }
 
-    handValid.add([]);
     for (var s = 0; s < 2; s++) {
-      final hand = frame.hands[swap ? 1 - s : s];
-      final goodHand = hand != null && hand.length == 21 && hand.every(point);
-      if (hand != null && !goodHand) {
-        invalid = true;
-      }
-      handValid[t].add(goodHand);
-      put(132 + s, goodHand ? 0.4 : 0);
-      if (!goodHand) {
-        continue;
-      }
+      final hand = hands[s][t];
+      put(132 + s, observed(t, s) ? 0.4 : 0);
+      if (hand == null) continue;
       final wrist = xy(hand[0]);
       final local = hand.map((p) {
         final q = xy(p);
@@ -180,13 +239,14 @@ NormalizedClip normalizeClip(
       }
     }
   }
-  final features = List<double>.filled(frames * 134, double.nan),
+  final features = Float32List(frames * 134)
+        ..fillRange(0, frames * 134, double.nan),
       sampledMask = List<int>.filled(frames * 134, 0),
       timestamps = <double>[];
   // Use the same visible interval as the web extractor, keeping interior gaps.
-  bool visible(List<bool> hands) => hands[0] || hands[1];
-  var start = handValid.indexWhere(visible);
-  var end = handValid.lastIndexWhere(visible);
+  bool visible(LandmarkSample sample) => sample.hands.any((h) => h != null);
+  var start = clip.frames.indexWhere(visible);
+  var end = clip.frames.lastIndexWhere(visible);
   if (start >= end) {
     invalid = true;
     start = 0;
@@ -198,23 +258,16 @@ NormalizedClip normalizeClip(
   for (var t = 0; t < frames; t++) {
     // Match the index grid of D1 extraction, including irregular source timestamps.
     final index = start + t * (end - start) / (frames - 1);
-    final left = math.min(end - 1, index.floor()), fraction = index - left;
-    timestamps.add(
-      clip.frames[left].timestampMs +
-          fraction *
-              (clip.frames[left + 1].timestampMs -
-                  clip.frames[left].timestampMs),
-    );
+    final left = index.floor(), right = index.ceil(), fraction = index - left;
+    final ms =
+        clip.frames[left].timestampMs +
+        fraction *
+            (clip.frames[right].timestampMs - clip.frames[left].timestampMs);
+    timestamps.add((ms * 1000).roundToDouble() / 1000);
     for (var d = 0; d < 134; d++) {
-      final a = left * 134 + d, b = a + 134, target = t * 134 + d;
-      if (fraction == 0 && mask[a] == 1) {
-        features[target] = values[a];
-        sampledMask[target] = 1;
-      } else if (fraction == 1 && mask[b] == 1) {
-        features[target] = values[b];
-        sampledMask[target] = 1;
-      } else if (mask[a] == 1 && mask[b] == 1) {
-        features[target] = values[a] + (values[b] - values[a]) * fraction;
+      final a = left * 134 + d, b = right * 134 + d, target = t * 134 + d;
+      if (mask[a] == 1 && mask[b] == 1) {
+        features[target] = values[a] * (1 - fraction) + values[b] * fraction;
         sampledMask[target] = 1;
       }
     }
@@ -223,7 +276,7 @@ NormalizedClip normalizeClip(
   for (var s = 0; s < 2; s++) {
     var previous = first;
     for (var t = start; t <= end; t++) {
-      if (handValid[t][s]) {
+      if (observed(t, s)) {
         gaps[s] = math.max(gaps[s], clip.frames[t].timestampMs - previous);
         previous = clip.frames[t].timestampMs;
       }
@@ -234,6 +287,7 @@ NormalizedClip normalizeClip(
   shoulders.sort();
   return NormalizedClip(
     shoulderAnchored: shoulderAnchored,
+    bridgedHands: bridgedHands,
     wristPalm:
         .13 *
         fallbackWidth /

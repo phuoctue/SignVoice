@@ -664,7 +664,7 @@ export function comparisonFrame(query: NormalizedClip, reference: NormalizedClip
   for(let t=0;t<clip.frames;t++)for(let d=126;d<130;d++){const i=t*134+d;if(mask[i]){features[i]-=center[d%2];energy+=features[i]**2;count++;}}
   const extent=Math.max(.02,Math.sqrt(energy/Math.max(1,count)));
   for(let t=0;t<clip.frames;t++){
-   for(const h of [0,1]) features[t*134+132+h] = mask[t*134+h*63+27] ? .4 : 0;
+   for(const h of [0,1]) features[t*134+132+h] = mask[t*134+h*63+27] ? (clip.bridgedHands ? clip.features[t*134+132+h] : .4) : 0;
    for(let d=126;d<130;d++)features[t*134+d]=features[t*134+d]/extent*.15;
    mask[t*134+130]=mask[t*134+131]=0;
   }
@@ -880,7 +880,7 @@ function motionPeaks(clip: NormalizedClip) {
 				count++;
 				continue;
 			}
-			// Never bridge a gap. Short strokes use up to half the run per average.
+			// Split only at unfilled gaps. Short strokes use up to half the run per average.
 			const width = Math.min(4, Math.floor((t - start) / 2));
 			let sum = 0, low = Infinity, high = -Infinity;
 			for (let k = start; width && k < t; k++) {
@@ -1126,8 +1126,8 @@ function scoreAgainst(
 	// With two orientations, weak paths need corroborating shape or tracking evidence.
 	const canPreserve = (oneHand || forwardMotion >= .8 || components.pathShape >= .68 ||
 		(components.pathShape >= .57 && (components.handShape >= .5 || components.visibility >= .8)) ||
-		// Short captures can be a few samples out of phase with a single stroke.
-		(joint === MIN_CROPPED_JOINT_EVIDENCE && query.capture.sourceFrames <= query.frames &&
+		// Short captures and detector gaps can be a few samples out of phase with a single stroke.
+		(joint === MIN_CROPPED_JOINT_EVIDENCE && (query.capture.sourceFrames <= query.frames || query.bridgedHands) &&
 			components.pathShape >= .5 && components.visibility >= .7 &&
 			[1, -1].some(sign => motionAgreement(query, reference, .25, false, sign * Math.round(query.frames / 8)) >= .5))) &&
 		quality.usable && !quality.penalties?.some(p => p !== "HAND_GAP") && gapCredit > 0 && query.capture.sourceFrames >= 6 &&

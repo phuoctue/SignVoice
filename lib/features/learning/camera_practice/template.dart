@@ -50,6 +50,7 @@ class NormalizedClip {
   const NormalizedClip({
     this.wristPalm,
     this.shoulderAnchored = false,
+    this.bridgedHands = false,
     required this.frames,
     required this.fps,
     required this.features,
@@ -63,6 +64,9 @@ class NormalizedClip {
   final int frames;
   final double? wristPalm;
   final bool shoulderAnchored;
+
+  /// Channels 132 and 133 retain detector presence across interpolated hands.
+  final bool bridgedHands;
   int get dimensions => featureDimensions;
   final double fps;
   final List<double> features, timestampsMs;

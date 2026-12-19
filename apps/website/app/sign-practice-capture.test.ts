@@ -80,17 +80,40 @@ test("capture extractor matches independently generated D1 packed fixture", asyn
 		assert.ok(Math.abs(clip.features[i] - expected.readFloatLE(i * 4)) < 1e-5);
 });
 
-test("short missing gaps interpolate values but never become observed evidence", () => {
+test("short gaps provide geometry but preserve detector presence and raw gap duration", () => {
 	const source = frames();
+	for (const [i, frame] of source.entries()) frame.timestampMs = i * 50;
 	source[3].hands[0] = null;
-	const clip = extractClip(source, 4 / 3, "right");
-	const index = 13 * 134 + 27;
+	const clip = extractClip(source, 4 / 3, "right", source.length);
+	const index = 3 * 134 + 27;
 	assert.equal(clip.mask[index], 1);
-	assert.equal(clip.observedMask[index], 0);
+	assert.equal(clip.observedMask[index], 1);
+	assert.equal(clip.features[3 * 134 + 132], 0);
+	assert.equal(clip.capture.maxHandGapMs[0], 100);
+	assert.equal(clip.bridgedHands, true);
 	source[2].hands[0] = source[4].hands[0] = null;
-	const long = extractClip(source, 4 / 3, "right");
+	assert.equal(extractClip(source, 4 / 3, "right", source.length).observedMask[index], 1);
+	source[5].hands[0] = null;
+	const long = extractClip(source, 4 / 3, "right", source.length);
 	assert.equal(long.mask[index], 0);
 	assert.ok(Number.isNaN(long.features[index]));
+	assert.equal(long.capture.maxHandGapMs[0], 250);
+});
+
+test("edge holds require a real track and do not extend the capture span", () => {
+	const source = frames();
+	source[0].hands[0] = source[1].hands[0] = source[7].hands[0] = null;
+	for (const [i, frame] of source.entries()) frame.timestampMs = i * 50;
+	const clip = extractClip(source, 1, "right", 8);
+	assert.equal(clip.features[27], clip.features[2 * 134 + 27]);
+	assert.equal(clip.features[7 * 134 + 27], clip.features[6 * 134 + 27]);
+	assert.equal(clip.features[132], 0);
+	assert.equal(source[0].hands[0], null);
+	source[0].hands[1] = source[7].hands[1] = null;
+	assert.equal(extractClip(source, 1, "right").capture.sourceFrames, 6);
+	source[4].hands[0] = null;
+	for (const [i, frame] of source.entries()) frame.timestampMs = i * 200;
+	assert.equal(extractClip(source, 1, "right", 6).mask[3 * 134 + 27], 0);
 });
 
 test("anatomical slots follow D1 pose wrists even when SDK labels disagree", () => {

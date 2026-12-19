@@ -60,6 +60,17 @@ export async function rawCases() {
     const {frames, aspect} = fixture('owner-' + name + '-landmarks');
     const template = await adapt(fixture(name));
     capture(name, template, aspect, frames, true);
+    // Missing hands near the motion peak, shape threshold, and ends of the observed span.
+    const drops = name === 'chao' ? [[17, 1, 0], [17, 3, 2]]
+      : [[2, 1, 1], [22, 1, 1], [35, 1, 1], [39, 1, 0], [24, 3, 0], [29, 3, 2], [2, 2, 1]];
+    for (const [start, length, slot] of drops) {
+      const lost = structuredClone(frames);
+      for (const f of lost.slice(start, start + length)) {
+        if (slot !== 1) f.hands[0] = null;
+        if (slot !== 0) f.hands[1] = null;
+      }
+      capture(name + '-hand-' + slot + '-' + start + '-' + length, template, aspect, lost, true);
+    }
     if (name === 'chao') {
       for (const ms of [820.8, 1026, 2052, 2400, 2450, 2475, 2500, 4104, 5130]) {
         capture(name + ms, template, aspect, frames.map(f => ({...f,

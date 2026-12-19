@@ -1,4 +1,4 @@
-import { handFrame } from "../normalize.ts";
+import { bridgeHands, handFrame } from "../normalize.ts";
 import type { Hand, LandmarkFrame, NormalizedClip } from "../types.ts";
 
 interface Point {
@@ -48,21 +48,6 @@ export function toLandmarkFrame(
 	return { timestampMs, hands: slots, pose };
 }
 
-function fillGaps(values: number[][], valid: boolean[]) {
-	let previous = -1;
-	for (let i = 0; i < valid.length; i++)
-		if (valid[i]) {
-			if (previous >= 0 && i - previous <= 3)
-				for (let j = previous + 1; j < i; j++) {
-					values[j] = values[previous].map(
-						(v, d) =>
-							v + ((values[i][d] - v) * (j - previous)) / (i - previous),
-					);
-				}
-			previous = i;
-		}
-}
-
 /** Port of scripts/extract-sign-templates.py normalize: index-grid resampling and short gaps. */
 export function extractClip(
 	source: LandmarkFrame[],
@@ -101,16 +86,7 @@ export function extractClip(
 			throw new Error("INVALID_LANDMARK_SHAPE");
 	}
 	const n = source.length;
-	const hands = [0, 1].map((s) =>
-		source.map(
-			(f) =>
-				f.hands[s]?.flatMap((p) => [p[0] * aspect, p[1], p[2] * aspect]) ??
-				Array<number>(63).fill(NaN),
-		),
-	);
-	const observedHands = hands.map((hand) =>
-		hand.map((h) => h.every(Number.isFinite)),
-	);
+	const { hands, bridgedHands } = bridgeHands(source);
 	const anchors = source.map((f) => [
 		((f.pose[11][0] + f.pose[12][0]) * aspect) / 2,
 		(f.pose[11][1] + f.pose[12][1]) / 2,
@@ -144,34 +120,33 @@ export function extractClip(
 			widths[j] = bridge ? widths[held] : [fallback.width];
 		}
 	}
-	for (let s = 0; s < 2; s++) fillGaps(hands[s], observedHands[s]);
-	const valid = hands.map((hand) => hand.map((h) => h.every(Number.isFinite)));
+	// Do not extend the recording into empty lead-in or trailing frames.
 	const active = source.flatMap((_, i) =>
-		valid[0][i] || valid[1][i] ? [i] : [],
+		source[i].hands.some(Boolean) ? [i] : [],
 	);
 	if (active.length < 2) throw new Error("NO_USABLE_HANDS");
 	const values = source.map(() => Array<number>(134).fill(NaN));
 	const observed = source.map(() => new Uint8Array(134));
 	for (let i = 0; i < n; i++) {
 		for (let s = 0; s < 2; s++) {
-			const h = hands[s][i];
+			const hand = hands[s][i];
+			observed[i][132 + s] = 1;
+			values[i][132 + s] = source[i].hands[s] ? 0.4 : 0;
+			if (!hand) continue;
+			const h = hand.flatMap((p) => [p[0] * aspect, p[1], p[2] * aspect]);
 			const palm = Math.max(
 				Math.hypot(h[27] - h[0], h[28] - h[1], h[29] - h[2]),
 				0.015,
 			);
 			for (let d = 0; d < 63; d++) {
 				values[i][s * 63 + d] = ((h[d] - h[d % 3]) / palm) * 0.15;
-				observed[i][s * 63 + d] = Number(observedHands[s][i]);
+				observed[i][s * 63 + d] = 1;
 			}
 			for (let d = 0; d < 2; d++) {
 				values[i][126 + s * 2 + d] =
 					((h[d] - anchors[i][d]) / widths[i][0]) * 0.65;
-				observed[i][126 + s * 2 + d] = Number(
-					observedHands[s][i],
-				);
+				observed[i][126 + s * 2 + d] = 1;
 			}
-			values[i][132 + s] = valid[s][i] ? 0.4 : 0;
-			observed[i][132 + s] = 1;
 		}
 		const nose = source[i].pose[0];
 		if (nose[3] > 0.4)
@@ -216,7 +191,7 @@ export function extractClip(
 	for (let s = 0; s < 2; s++) {
 		let previous = source[first].timestampMs;
 		for (let i = first; i <= last; i++)
-			if (observedHands[s][i]) {
+			if (source[i].hands[s]) {
 				maxHandGapMs[s] = Math.max(
 					maxHandGapMs[s],
 					source[i].timestampMs - previous,
@@ -230,6 +205,7 @@ export function extractClip(
 	}
 	return {
 		frames: count,
+		bridgedHands,
 		shoulderAnchored,
 		wristPalm: .13 * fallback.width / (shoulders[shoulders.length >> 1] ?? fallback.width),
 		dimensions: 134,
