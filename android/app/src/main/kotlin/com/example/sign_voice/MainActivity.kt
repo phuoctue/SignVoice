@@ -126,14 +126,15 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
-        val practice = NativePracticeLandmarks(this)
+        val practice = NativePracticeLandmarks(this, flutterEngine.renderer)
         practiceLandmarks = practice
         practiceEvents = EventChannel(flutterEngine.dartExecutor.binaryMessenger, "signvoice/practice-landmarks/events")
             .also { it.setStreamHandler(practice) }
         practiceMethods = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "signvoice/practice-landmarks")
             .also { channel -> channel.setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "start" -> practice.start(call.argument<Boolean>("front") != false, result)
+                    "start" -> practice.start(call.argument<Boolean>("front") != false,
+                        call.argument<Boolean>("preview") == true, result)
                     "warmUp" -> practice.warmUp(result)
                     "stop" -> practice.stop(result)
                     else -> result.notImplemented()

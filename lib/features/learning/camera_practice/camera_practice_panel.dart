@@ -160,7 +160,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
   void _create() {
     c = CameraPracticeController(
       service: widget.service,
-      source: widget.source ?? NativeLandmarkSource(),
+      source: widget.source ?? NativeLandmarkSource(withPreview: true),
       topicId: widget.topicId,
       entryId: '${widget.word['_id']}',
       policy: widget.policy,
@@ -595,6 +595,10 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
 
     final Widget stageBody;
     if (liveCamera) {
+      final source = c.source;
+      final textureId = source is NativeLandmarkSource
+          ? source.textureId
+          : null;
       stageBody = RepaintBoundary(
         child: Semantics(
           image: true,
@@ -605,33 +609,40 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
               builder: (context, frame, _) => Stack(
                 fit: StackFit.expand,
                 children: [
-                  CustomPaint(
-                    painter: _LandmarkPreview(
-                      frame,
-                      palette.handColor,
-                      palette.poseColor,
-                    ),
-                    child: frame == null
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 24,
-                              ),
-                              child: Text(
-                                context
-                                    .l10n
-                                    .learnWaitingForHandAndPoseLandmarks,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                  if (frame == null)
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Text(
+                          context.l10n.learnWaitingForHandAndPoseLandmarks,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    Center(
+                      child: AspectRatio(
+                        aspectRatio: frame.aspect,
+                        child: Transform.flip(
+                          flipX: frame.front,
+                          child: CustomPaint(
+                            foregroundPainter: _LandmarkPreview(
+                              frame,
+                              palette.handColor,
+                              palette.poseColor,
                             ),
-                          )
-                        : null,
-                  ),
+                            child: textureId == null
+                                ? null
+                                : Texture(textureId: textureId),
+                          ),
+                        ),
+                      ),
+                    ),
                   if (c.phase == CameraPracticePhase.recording)
                     Positioned(
                       right: 16,
@@ -1344,28 +1355,12 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
 
 class _LandmarkPreview extends CustomPainter {
   _LandmarkPreview(this.frame, this.handColor, this.poseColor);
-  final LandmarkFrame? frame;
+  final LandmarkFrame frame;
   final Color handColor;
   final Color poseColor;
   @override
   void paint(Canvas canvas, Size size) {
-    final frame = this.frame;
-    if (frame == null) {
-      return;
-    }
-    final scale = size.width / (size.height * frame.aspect) > 1
-        ? size.height
-        : size.width / frame.aspect;
-    final offset = Offset(
-      (size.width - scale * frame.aspect) / 2,
-      (size.height - scale) / 2,
-    );
-    Offset xy(List<double> p) =>
-        offset +
-        Offset(
-          (frame.front ? 1 - p[0] : p[0]) * scale * frame.aspect,
-          p[1] * scale,
-        );
+    Offset xy(List<double> p) => Offset(p[0] * size.width, p[1] * size.height);
     final posePaint = Paint()
       ..color = poseColor
       ..strokeWidth = 2.5

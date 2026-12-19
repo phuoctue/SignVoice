@@ -7,9 +7,12 @@ import 'landmark_frame.dart';
 
 /// Android CameraX + MediaPipe. The channel transports landmarks only.
 class NativeLandmarkSource implements LandmarkSource {
-  NativeLandmarkSource({this.front = true});
+  NativeLandmarkSource({this.front = true, this.withPreview = false});
 
   final bool front;
+  final bool withPreview;
+  int? _textureId;
+  int? get textureId => _textureId;
   static const _methods = MethodChannel('signvoice/practice-landmarks');
   static const _events = EventChannel('signvoice/practice-landmarks/events');
   final _frames = StreamController<LandmarkFrame>.broadcast();
@@ -92,6 +95,7 @@ class NativeLandmarkSource implements LandmarkSource {
       );
       final result = await _methods.invokeMapMethod<String, dynamic>('start', {
         'front': front,
+        if (withPreview) 'preview': true,
       });
       if (token != _generation) return;
       if (result?['ready'] != true) {
@@ -101,6 +105,7 @@ class NativeLandmarkSource implements LandmarkSource {
         );
       }
       _status = LandmarkSourceStatus.running;
+      _textureId = result?['textureId'] as int?;
       _delegate = result?['delegate'] as String? ?? 'unknown';
     } catch (error) {
       final failure = _exception(error);
@@ -117,6 +122,7 @@ class NativeLandmarkSource implements LandmarkSource {
   }
 
   void _fail(LandmarkSourceException failure) {
+    _textureId = null;
     _status = failure.code == 'permission_denied'
         ? LandmarkSourceStatus.permissionDenied
         : LandmarkSourceStatus.unavailable;
@@ -131,6 +137,7 @@ class NativeLandmarkSource implements LandmarkSource {
 
   @override
   Future<void> stop() async {
+    _textureId = null;
     ++_generation;
     _status = LandmarkSourceStatus.stopped;
     final subscription = _subscription;

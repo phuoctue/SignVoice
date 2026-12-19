@@ -434,12 +434,12 @@ class CameraStageFrame extends StatelessWidget {
                 children: [
                   Positioned.fill(
                     child: CustomPaint(
-                      painter: _CornerBracketsPainter(
+                      foregroundPainter: _CornerBracketsPainter(
                         palette.bracketColor.withValues(alpha: 0.7),
                       ),
+                      child: child,
                     ),
                   ),
-                  Positioned.fill(child: child),
                   if (bottomOverlay != null)
                     Positioned(
                       left: 12,
