@@ -16,6 +16,7 @@ NormalizedClip clipFrom(Map q) {
   final c = q['capture'];
   return NormalizedClip(
     frames: q['frames'],
+    wristPalm: (q['wristPalm'] as num?)?.toDouble(),
     fps: (q['fps'] as num).toDouble(),
     features: doubles(q['features']),
     mask: List<int>.from(q['mask']),
@@ -53,13 +54,23 @@ NormalizedClip rawGapClip(Map owner, Map row, int frames) {
   final aspect = owner['aspect'] as double;
   final held = row['seed'] != null;
   var seed = row['seed'] as int? ?? 0;
+  final scale = (row['scale'] as num? ?? 1).toDouble();
+  final amplitude = (row['amplitude'] as num? ?? .00225).toDouble();
   double noise() {
     seed = (seed * 1664525 + 1013904223) & 0xffffffff;
-    return .00225 * (seed / 4294967296 * 2 - 1);
+    return amplitude * (seed / 4294967296 * 2 - 1);
+  }
+
+  List<double> scaled(List p) {
+    final coords = doubles(p);
+    coords[0] = .5 + (coords[0] - .5) * scale;
+    coords[1] = .5 + (coords[1] - .5) * scale;
+    coords[2] *= scale;
+    return coords;
   }
 
   List<double> point(List p) {
-    final coords = doubles(p);
+    final coords = scaled(p);
     if (held) {
       coords[0] += noise();
       coords[1] += noise();
@@ -67,33 +78,37 @@ NormalizedClip rawGapClip(Map owner, Map row, int frames) {
     return coords;
   }
 
-  final span = ActiveSpan();
-  final start = held ? 70 : 28;
+  final span = ActiveSpan(stopOnPause: false);
+  final samples = <LandmarkSample>[];
+  final start = held ? (row['start'] as int? ?? 70) : 28;
   for (var i = 0; i < (held ? 145 : source.length); i++) {
     final frame = source[held ? 43 : i];
-    final pose = (frame['pose'] as List).map((p) => doubles(p)).toList();
-    if (i >= start && i < start + (row['gap'] as int)) {
+    final pose = (frame['pose'] as List).map((p) => scaled(p)).toList();
+    final gap = i >= start && i < start + (row['gap'] as int);
+    if (gap) {
       pose[11][3] = pose[12][3] = 0;
     }
-    span.push(
+    samples.add(
       LandmarkSample(
         timestampMs: held
             ? i * 1000 / 24
             : (frame['timestampMs'] as num).toDouble(),
         hands: [
           for (final hand in frame['hands'])
-            hand == null ? null : [for (final p in hand) point(p)],
+            hand == null || gap && row['dropHands'] == true
+                ? null
+                : [for (final p in hand) point(p)],
         ],
         pose: pose,
       ),
-      aspect,
     );
+    span.push(samples.last, aspect);
   }
   final segment = span.finish();
-  expect(segment.reasons, isEmpty);
+  if (amplitude != 0) expect(segment.reasons, isEmpty);
   final clip = normalizeClip(
     LandmarkClip(
-      frames: segment.frames,
+      frames: segment.reasons.isEmpty ? segment.frames : samples,
       fps: 10,
       aspect: aspect,
       mirrored: false,
@@ -238,24 +253,51 @@ void main() {
     expect(matchSign(missing, template).passed(.5), isFalse);
     expect(matchSign(missing, template).quality.usable, isFalse);
   });
-  test('CAMSCORE raw shoulder gaps distinguish jitter from a real sign', () {
+  test('CAMSCORE scaled holds with random jitter and tracking gaps fail', () {
     final owner = jsonDecode(
       File(
         'apps/website/lib/sign-practice/__fixtures__/owner-ban-khoe-khong-landmarks.json',
       ).readAsStringSync(),
     ) as Map;
     final template = templateFrom(vectors['templates']['trackingGap3']);
-    expect(vectors['rawGaps'], hasLength(88));
+    expect(vectors['rawGaps'], hasLength(88 + 2 * 242));
     for (final row in vectors['rawGaps']) {
       final actual = matchSign(
         rawGapClip(owner, row, template.frames),
         template,
       );
       final label = jsonEncode(row);
+      if (row['seed'] != null) {
+        expect(actual.reasons, ['FROZEN_INPUT'], reason: label);
+        expect(actual.score, 0, reason: label);
+      }
       expect(actual.score, row['score'], reason: label);
       expect(actual.quality.usable, row['usable'], reason: label);
       expect(actual.reasons, row['reasons'], reason: label);
       expect(actual.passed(.5), row['seed'] == null, reason: label);
+    }
+  });
+  test('CAMSCORE genuine signs pass at normal and extreme tempos in both orientations', () {
+    for (var i = 0; i < 11; i++) {
+      final template = templateFrom(vectors['templates']['trackingGap$i']);
+      final q = vectors['queries']['realForward$i'] as Map;
+      final capture = q['capture'] as Map;
+      for (final ratio in [.4, 1.0, 2.5]) {
+        final clip = clipFrom({
+          ...q,
+          'timestampsMs': [for (final ms in q['timestampsMs']) ms * ratio],
+          'capture': {...capture, 'durationMs': capture['durationMs'] * ratio},
+        });
+        for (final attempt in [clip, mirrorClip(clip)]) {
+          final result = matchSign(attempt, template);
+          expect(
+            result.passed(.5),
+            isTrue,
+            reason: 'template $i, duration factor $ratio',
+          );
+          expect(result.components['tempo'], closeTo(1, 1e-12));
+        }
+      }
     }
   });
   for (final row in vectors['cases']) {
