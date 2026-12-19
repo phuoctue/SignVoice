@@ -11,7 +11,7 @@ export function accountThemeSaver(accountId: string, request: Session["request"]
     isSignedIn: true,
     save: (prefs, patch) =>
       persistAccountThemeSettings(
-        (body) => request("/api/v1/users/settings", record, { method: "PATCH", body }),
+        (body) => request("/api/v1/users/settings", record, { method: "PATCH", body, retryThemeFor: accountId }),
         prefs,
         patch,
         (err) => err instanceof ApiError && err.status === 400,

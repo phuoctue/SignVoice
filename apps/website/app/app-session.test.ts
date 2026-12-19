@@ -64,6 +64,52 @@ test("public navigation and reload restore only a verified member theme", async 
   }
 });
 
+for (const outcome of ["renewed", "expired", "changed", "rejected"]) {
+  test(`public theme retries only for the same owner after 401: ${outcome}`, async t => {
+    const { store } = displayFixture(t);
+    store.setItem("flutter.user_role", '"member"');
+    store.setItem("flutter.user_id", JSON.stringify(user.id));
+    const browser = Object.assign(new EventTarget(), { localStorage: store });
+    Object.assign(globalThis, { window: browser });
+    let refreshes = 0;
+    const renewedToken = fixtureToken("new");
+    const patches: unknown[] = [];
+    t.mock.method(globalThis, "fetch", request((path, init) => {
+      if (path.endsWith("/refresh")) {
+        if (++refreshes === 1) return tokens("old");
+        if (outcome === "expired") return rejected(401, "AUTH_SESSION_INVALID");
+        return tokens(outcome === "changed" ? "fixture-b" : renewedToken);
+      }
+      if (path.endsWith("/me")) return success(user);
+      if (init?.method === "PATCH") {
+        patches.push(JSON.parse(String(init.body)));
+        if (outcome !== "renewed" || new Headers(init.headers).get("Authorization") !== `Bearer ${renewedToken}`) {
+          return rejected(401, "AUTH_TOKEN_EXPIRED");
+        }
+      }
+      return success({ themeKey: "default" });
+    }));
+    let unbound = false;
+    const loaded = new Promise<void>(resolve =>
+      browser.addEventListener(ACCOUNT_THEME_SETTINGS_EVENT, () => resolve(), { once: true }));
+    let saver!: import("../lib/themes.ts").ThemeAccountSaver;
+    const leave = watchPublicTheme(current => {
+      saver = current;
+      return () => { unbound = true; };
+    });
+    await loaded;
+    const prefs = { themeKey: "sen-hong", themeMode: "DARK", backgroundMotion: true } as const;
+    const patch = { themeKey: prefs.themeKey };
+    const renewed = outcome === "renewed";
+    assert.equal(await saver.save(prefs, patch), renewed);
+    assert.equal(unbound, !renewed);
+    assert.equal(await saver.save(prefs, patch), renewed);
+    assert.equal(refreshes, 2);
+    assert.deepEqual(patches, renewed ? [patch, patch, patch] : outcome === "rejected" ? [patch, patch] : [patch]);
+    leave();
+  });
+}
+
 test("demo upload can wait 90 seconds while other requests retain the 15 second timeout", async t => {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   const now = Date.now;

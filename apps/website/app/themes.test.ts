@@ -824,6 +824,36 @@ test("R2 Blocker 1: indirect selections (seasonal and configured default) retain
   assert.equal(staleBoot.dataset.themeCustom, undefined);
 });
 
+for (const queued of [true, false]) {
+  test(`failed palette stays unsynced after a ${queued ? "queued" : "later"} mode save`, async () => {
+    let error = false;
+    const queue = createAccountThemeSaveQueue(status => { error = status.saveError; });
+    const prefs = { themeKey: "sen-hong", themeMode: "LIGHT", backgroundMotion: true } as const;
+    const dark = { ...prefs, themeMode: "DARK" } as const;
+    const sent: unknown[] = [];
+    queue.bind({ accountId: "a", isSignedIn: true, save: async (_, patch) => {
+      sent.push(patch);
+      return sent.length !== 1;
+    } });
+    const first = queue.enqueue(prefs, { themeKey: prefs.themeKey });
+    if (!queued) await first;
+    await queue.enqueue(dark, { themeMode: "DARK" });
+    assert.equal(error, true);
+    assert.deepEqual([...sent], [{ themeKey: "sen-hong" }, { themeMode: "DARK" }]);
+    if (queued) {
+      await queue.enqueue(dark, { themeKey: prefs.themeKey });
+    } else {
+      queue.bind({ accountId: "b", isSignedIn: true, save: async (_, patch) => {
+        sent.push(patch);
+        return true;
+      } });
+      await queue.enqueue({ ...dark, themeKey: "default" }, { themeMode: "DARK" });
+      assert.deepEqual(sent.at(-1), { themeMode: "DARK" });
+    }
+    assert.equal(error, false);
+  });
+}
+
 test("R2 Blocker 2: account theme save queue serializes delayed writes, coalesces rapid picks, and isolates account switches", async () => {
   const statusLog: { saving: boolean; saveError: boolean }[] = [];
   let status = { saving: false, saveError: false };
