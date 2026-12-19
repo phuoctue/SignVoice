@@ -44,7 +44,13 @@ internal class PracticePreview(private val producer: TextureRegistry.SurfaceProd
 
     init {
         // Flutter's SurfaceTexture backend releases this even if binding fails before frame one.
-        producer.surface
+        try {
+            producer.surface
+        } catch (failure: Throwable) {
+            // stop() cannot reach this preview until construction succeeds.
+            runCatching { release() }.onFailure { failure.addSuppressed(it) }
+            throw failure
+        }
     }
 
     @Synchronized fun draw(block: (TextureRegistry.SurfaceProducer) -> Unit) {

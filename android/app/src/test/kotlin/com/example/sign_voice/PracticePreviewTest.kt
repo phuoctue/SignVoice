@@ -11,14 +11,27 @@ import org.junit.Test
 class PracticePreviewTest {
     private val calls = mutableListOf<String>()
     private val main = Thread.currentThread()
-    private fun preview(): PracticePreview {
+    private fun preview(onCall: (String) -> Unit = {}): PracticePreview {
         val type = SurfaceProducer::class.java
         val producer = Proxy.newProxyInstance(type.classLoader, arrayOf(type)) { _, method, _ ->
             assertSame(main, Thread.currentThread())
             calls.add(method.name)
+            onCall(method.name)
             null
         } as SurfaceProducer
         return PracticePreview(producer)
+    }
+
+    @Test fun surfaceFailureReleasesOnceEvenIfReleaseAlsoThrows() {
+        val failure = IllegalStateException("surface")
+        val thrown = assertThrows(IllegalStateException::class.java) {
+            preview { method ->
+                if (method == "getSurface") throw failure
+                if (method == "release") error("release")
+            }
+        }
+        assertSame(failure, thrown)
+        assertEquals(listOf("getSurface", "release"), calls)
     }
 
     @Test fun cancelOrBindFailureBeforeFirstFrameReleasesInitializedSurfaceOnce() {
