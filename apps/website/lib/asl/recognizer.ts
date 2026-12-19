@@ -45,6 +45,7 @@ export class Recognizer {
   private statuses: FrameStatus[] = [];
   private lastStatus: FrameStatus | null = null;
   private generation = 0;
+  private pending = 0;
 
   constructor(
     private readonly meta: ModelMeta,
@@ -59,6 +60,7 @@ export class Recognizer {
 
   reset(): void {
     this.generation++;
+    this.pending = 0;
     this.segmenter.reset();
     this.statuses = [];
     this.lastStatus = null;
@@ -75,9 +77,10 @@ export class Recognizer {
     this.handle(event);
   }
 
-  /** End an open sign now, e.g. when a replay clip finishes. */
-  flush(): void {
+  /** End any open sign and report whether this capture still awaits inference. */
+  flush(): boolean {
     this.handle(this.segmenter.flush());
+    return this.pending > 0;
   }
 
   private handle(event: ReturnType<Segmenter['push']>): void {
@@ -107,13 +110,17 @@ export class Recognizer {
       this.emit({ type: 'discarded' });
       return;
     }
+    this.pending++;
     try {
       const inference = await this.infer(input);
       if (generation !== this.generation) return; // the mode or source changed meanwhile
       const decision = decide(inference.logits, this.shipped, this.meta.calibration, { partial });
       this.emit({ type: 'result', result: { decision, inference, segment, partial } });
     } catch (error) {
+      if (generation !== this.generation) return;
       this.emit({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+    } finally {
+      if (generation === this.generation) this.pending--;
     }
   }
 }

@@ -9,13 +9,13 @@ import type { CameraResult } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi
 import type { SignCandidate } from "../lib/sign-candidates.ts";
 
 const { transformSync } = createRequire(import.meta.url)("next/dist/build/swc");
-const compile = (file: string) => transformSync(readFileSync(new URL(`./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/${file}.ts`, import.meta.url), "utf8"), {
+const compile = (file: string) => transformSync(readFileSync(new URL(file, import.meta.url), "utf8"), {
   jsc: { target: "es2022", parser: { syntax: "typescript" } }, module: { type: "commonjs" },
 }).code;
-const compiled = compile("use-sign-camera");
-const overlayCode = compile("use-hand-overlay");
+const compiled = compile("./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/use-sign-camera.ts");
+const overlayCode = compile("./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/use-hand-overlay.ts");
 
-function cameraHook(delayedPermission = false, connections: string[] = []) {
+function cameraHook(delayedPermission = false, connections: string[] = [], aslControls = { reset() {}, flush: () => false }) {
   const slots: unknown[] = [], updates: (() => void)[] = [];
   let cursor = 0;
   let result: (label: string | null, unsure: boolean, candidates: SignCandidate[]) => void;
@@ -76,7 +76,7 @@ function cameraHook(delayedPermission = false, connections: string[] = []) {
       } };
       if (name.endsWith("/asl/live")) return { startAsl: (_video: unknown, _signal: unknown, callbacks: { result: typeof result; ready(controls: unknown): void }) => {
         result = callbacks.result;
-        callbacks.ready({ reset() {}, flush() {} });
+        callbacks.ready(aslControls);
       } };
       throw new Error(`Unexpected import ${name}`);
     },
@@ -127,6 +127,36 @@ test("permission grant starts recognition with the latest persisted selection", 
   hook.grant();
   await pending;
   assert.deepEqual(hook.recognizedModes, [storedMode]);
+});
+
+const recognizerCode = compile("../lib/asl/recognizer.ts");
+for (const state of ["idle", "discarded", "in-flight", "timeout"]) test(`ASL capture ends promptly for ${state}`, async () => {
+  const exports = {} as typeof import("../lib/asl/recognizer.ts");
+  let event = state === "idle" ? null : state === "discarded" ? { type: "discard" } : { type: "end", segment: {} };
+  runInNewContext(recognizerCode, { exports, require: () => ({
+    Segmenter: class { reset() {} flush() { return event; } },
+    modelInput: () => ({ frames: 10 }),
+  }) });
+  const recognizer = new exports.Recognizer({ minFrames: 5 } as import("../lib/asl/meta.ts").ModelMeta, [], () => new Promise(() => {}), () => {});
+  const hook = cameraHook(false, [], recognizer);
+  await hook.render().allow();
+  await new Promise(resolve => setImmediate(resolve));
+  hook.advance(5);
+  if (state === "in-flight") {
+    assert.equal(recognizer.flush(), true);
+    event = null; // Already classifying when the capture timer expires.
+  }
+  hook.advance(1);
+  if (state === "in-flight" || state === "timeout") {
+    hook.advance(1.499);
+    assert.equal(hook.render().step.phase, "recognising");
+    if (state === "timeout") hook.advance(.001);
+    else {
+      hook.emit("hello", false, [{ label: "hello", score: .9 }]);
+      assert.equal(hook.render().label, "hello");
+    }
+  }
+  assert.equal(hook.render().step.phase, "results");
 });
 
 for (const queued of [false, true]) for (const unsure of [false, true]) test(`ASL pending result keeps its own uncertainty (${unsure}, queued=${queued}) until selection`, async () => {

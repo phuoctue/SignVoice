@@ -60,7 +60,7 @@ export function useSignCamera(language: SignLanguage, onChoose: (word: string) =
   const current = useRef(idle);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const best = useRef(empty);
-  const asl = useRef<{ reset(): void; flush(): void } | null>(null);
+  const asl = useRef<{ reset(): void; flush(): boolean } | null>(null);
   const [hold, setHold] = useState<Hold | null>(null);
   const pending = useRef<Hold | null>(null);
   const resultsSince = useRef(0);
@@ -185,12 +185,11 @@ export function useSignCamera(language: SignLanguage, onChoose: (word: string) =
         return;
       }
       const finish = () => runStep(advance(next, "tick"));
-      if (best.current.candidates.length > 0) {
+      if (best.current.candidates.length > 0 || !asl.current?.flush()) {
         finish();
         return;
       }
       timer.current = setTimeout(finish, 1500);
-      asl.current?.flush();
       return;
     }
     if (next.phase === "paused") clearOverlay();
