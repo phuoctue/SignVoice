@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { BUILTIN_PALETTES, contrastRatio } from "../lib/themes.ts";
+import * as flow from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/sign-flow.ts";
 
 const { transformSync } = createRequire(import.meta.url)("next/dist/build/swc");
 const compiled = transformSync(readFileSync(new URL("./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/page.tsx", import.meta.url), "utf8"), {
@@ -11,7 +12,7 @@ const compiled = transformSync(readFileSync(new URL("./(app)/app/giao-tiep/ky-hi
 }).code;
 type Node = { type: unknown; props: { children?: unknown; onClick?: () => unknown; className?: string } };
 
-function page(cameraOverrides: Record<string, unknown> = {}) {
+function page(cameraOverrides: Record<string, unknown> = {}, storage = new Map<string, string>(), id = "account") {
   const slots: unknown[] = [], effects: (() => void)[] = [];
   let cursor = 0, cancellations = 0;
   let status = "ready";
@@ -27,7 +28,7 @@ function page(cameraOverrides: Record<string, unknown> = {}) {
   const conversation = { forget() {} };
   runInNewContext(compiled, { exports, AbortController, Set, Date,
     SpeechSynthesisUtterance: class { text: string; constructor(text: string) { this.text = text; } },
-    window: { localStorage: { getItem: () => null, setItem() {} }, sessionStorage: { getItem: () => null, removeItem() {} },
+    window: { localStorage: { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) }, sessionStorage: { getItem: () => null, removeItem() {} },
       confirm(message: string) { events.push(message); return acceptPrivacy; },
       addEventListener() {}, removeEventListener() {},
       speechSynthesis: { getVoices: () => [], speak: (reading: { text: string }) => spoken.push(reading.text), cancel: () => { cancellations++; } } },
@@ -46,8 +47,9 @@ function page(cameraOverrides: Record<string, unknown> = {}) {
       if (name.endsWith("/i18n/client")) return { useT: () => c };
       if (name.endsWith("/use-dismiss")) return { useDismiss() {} };
       if (name.endsWith("/use-save-conversation")) return { useSaveConversation: () => conversation };
+      if (name === "./sign-flow") return flow;
       if (name === "./use-sign-camera") return { useSignCamera: () => ({ ...camera, status }) };
-      if (name.endsWith("/app-session-guard")) return { useAppAccount: () => ({ id: "account", request: (_url: string, _decode: unknown, options: {signal: AbortSignal}) => {
+      if (name.endsWith("/app-session-guard")) return { useAppAccount: () => ({ id, request: (_url: string, _decode: unknown, options: {signal: AbortSignal}) => {
         events.push(_url);
         translationSignal = options.signal;
         return new Promise<string>(resolve => { resolveTranslation = resolve; });
@@ -76,6 +78,26 @@ function page(cameraOverrides: Record<string, unknown> = {}) {
     expire() { status = "expired"; render(); },
     get cancellations() { return cancellations; }, get signal() { return translationSignal; } };
 }
+
+test("the duration selector saves only for the signed-in account and restores a half second", () => {
+  const storage = new Map<string, string>();
+  function open(id: string) {
+    const view = page({}, storage, id);
+    const trigger = view.find(view.render(), n => (n.props as Record<string, unknown>)["data-testid"] === "camera-mode-trigger");
+    trigger?.props.onClick?.();
+    const select = view.find(view.render(), n => n.type === "select");
+    assert.ok(select);
+    const props = select.props as { value: number; children: unknown[]; onChange(event: { target: { value: string } }): void };
+    assert.equal(props.children.length, 9);
+    return { view, props };
+  }
+  const first = open("one");
+  assert.equal(first.props.value, 3);
+  first.props.onChange({ target: { value: "4.5" } });
+  first.view.render();
+  assert.equal(open("two").props.value, 3);
+  assert.equal(open("one").props.value, 4.5);
+});
 
 test("first translation discloses privacy before submission with settings closed", async () => {
   const view = page();
@@ -132,7 +154,7 @@ test("sign flow states render accessible overlays, top-3 finger cards with hold 
   const pausedView = page({ step: { phase: "paused", seconds: 0 }, label: null });
   assert.ok(pausedView.find(pausedView.render(), n => (n.props as Record<string, unknown>)["data-testid"] === "camera-paused"));
 
-  const captureView = page({ step: { phase: "capturing", seconds: 4 }, label: null });
+  const captureView = page({ step: { phase: "capturing", seconds: 3 }, label: null });
   const captureTree = captureView.render();
   const captureBox = captureView.find(captureTree, n => (n.props as Record<string, unknown>)["data-testid"] === "camera-capturing");
   const captureBar = captureView.find(captureTree, n => (n.props as Record<string, unknown>).role === "progressbar");
@@ -140,17 +162,18 @@ test("sign flow states render accessible overlays, top-3 finger cards with hold 
   assert.ok(captureBar);
   assert.equal(((captureBox.props as Record<string, unknown>).style as Record<string, string>)["--capture-step"], "0");
   assert.equal((captureBar.props as Record<string, unknown>)["aria-valuemin"], 0);
-  assert.equal((captureBar.props as Record<string, unknown>)["aria-valuemax"], 4);
+  assert.equal((captureBar.props as Record<string, unknown>)["aria-valuemax"], 3);
   assert.equal((captureBar.props as Record<string, unknown>)["aria-valuenow"], 0);
 
-  const lastTickView = page({ step: { phase: "capturing", seconds: 1 }, label: null });
+  const lastTickView = page({ step: { phase: "capturing", seconds: .5, duration: 2.5 }, label: null });
   const lastTickTree = lastTickView.render();
   const lastTickBox = lastTickView.find(lastTickTree, n => (n.props as Record<string, unknown>)["data-testid"] === "camera-capturing");
   const lastTickBar = lastTickView.find(lastTickTree, n => (n.props as Record<string, unknown>).role === "progressbar");
   assert.ok(lastTickBox);
   assert.ok(lastTickBar);
-  assert.equal(((lastTickBox.props as Record<string, unknown>).style as Record<string, string>)["--capture-step"], "0.75");
-  assert.equal((lastTickBar.props as Record<string, unknown>)["aria-valuenow"], 3);
+  assert.equal(((lastTickBox.props as Record<string, unknown>).style as Record<string, string>)["--capture-step"], "0.8");
+  assert.equal(((lastTickBox.props as Record<string, unknown>).style as Record<string, string>)["--capture-duration"], "2.5s");
+  assert.equal((lastTickBar.props as Record<string, unknown>)["aria-valuenow"], 2);
 
   assert.equal(countdownView.find(countdownTree, n => (n.props as Record<string, unknown>).role === "progressbar"), undefined, "capture progressbar must not render during countdown");
   assert.equal(pausedView.find(pausedView.render(), n => (n.props as Record<string, unknown>).role === "progressbar"), undefined, "capture progressbar must not render while paused");
@@ -214,7 +237,7 @@ test("capture progress bar uses high-contrast theme tokens and reduced-motion st
   const css = readFileSync(new URL("./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/camera.css", import.meta.url), "utf8");
   assert.match(css, /\.camera-capture-bar\s*\{[^}]*background:\s*var\(--ui-primary-foreground\);/s, "capture track must use opaque --ui-primary-foreground");
   assert.match(css, /\.camera-capture-fill\s*\{[^}]*background:\s*var\(--ui-primary\);[^}]*transform:\s*scaleX\(var\(--capture-step,\s*0\)\);/s, "capture fill must use --ui-primary and stepped scaleX fallback");
-  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*no-preference\)\s*\{[\s\S]*\.camera-capture-fill\s*\{[^}]*animation:\s*camera-capture-fill\s+4s\s+linear\s+forwards;/, "smooth fill animation must be gated on prefers-reduced-motion: no-preference");
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*no-preference\)\s*\{[\s\S]*\.camera-capture-fill\s*\{[^}]*animation:\s*camera-capture-fill\s+var\(--capture-duration\)\s+linear\s+forwards;/, "smooth fill animation must be gated on prefers-reduced-motion: no-preference");
 
   for (const [key, theme] of Object.entries(BUILTIN_PALETTES)) {
     for (const mode of ["light", "dark"] as const) {

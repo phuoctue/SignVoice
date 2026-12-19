@@ -109,7 +109,7 @@ export function SignRecognitionGuideContent() {
                       <span className="sign-rec-dot" />
                       <span>{t("signGuideRecordBarLabel")}</span>
                     </span>
-                    <span>~4s</span>
+                    <span>3s</span>
                   </div>
                   <div className="sign-rec-bar">
                     <span />

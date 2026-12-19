@@ -2,6 +2,8 @@ import type vi from "../vi/communication.ts";
 
 export default {
   recognitionSettings: "Recognition settings",
+  captureDuration: "Sign recording time",
+  captureSeconds: "{seconds} seconds",
   settingsRecognitionGroup: "Recognition",
   settingsSpeechGroup: "Translation & speech",
   translationLanguage: "Sentence translation language",

@@ -87,7 +87,7 @@ const learningStudy = {
   "signGuide_camera_title": "Bật camera",
   "signGuide_camera_body": "Bấm “Cho phép camera”, trình duyệt hoặc điện thoại hỏi quyền thì chọn Cho phép. Khi thấy khung xương tay hiện trên tay là sẵn sàng.",
   "signGuide_round_title": "Một lượt nhận diện",
-  "signGuide_round_body": "Đếm 3‑2‑1 → thanh ghi chạy ~4 giây: làm trọn MỘT ký hiệu với tốc độ bình thường, bắt đầu và kết thúc với tay ở tư thế nghỉ.",
+  "signGuide_round_body": "Sau khi đếm 3‑2‑1, làm trọn một ký hiệu ở tốc độ bình thường, bắt đầu và kết thúc với tay ở tư thế nghỉ. Thời gian ghi mặc định là 3 giây. Bạn có thể chỉnh từ 2 đến 6 giây trong Cài đặt nhận diện.",
   "signGuide_select_title": "Chọn kết quả",
   "signGuide_select_body": "Hiện tối đa 3 kết quả. Chạm vào kết quả, hoặc chỉ để một tay trong khung và hướng lòng bàn tay về camera: 1 ngón (ngón trỏ) = kết quả 1, 2 ngón (trỏ + giữa) = kết quả 2, 3 ngón (trỏ + giữa + áp út) = kết quả 3; giữ khoảng 1 giây đến khi thẻ tô đầy. Không đúng kết quả nào thì bấm “Thử lại”.",
   "signGuide_sentence_title": "Ghép câu & tạm dừng",

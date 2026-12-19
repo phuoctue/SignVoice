@@ -111,7 +111,7 @@ test("only a matching ACK unlocks a fresh frame and queued bytes block capture",
   socket.message({ type: "frame_received", sequence: 99 });
   await tick();
   assert.equal(socket.sent.length, 2);
-  assert.deepEqual(state.results, [{ sequence: 0, sampledAt: 120, hands: 1, label: "a", candidates: [{ label: "a", score: null }], landmarks: [[1, 2]], opencv: undefined }]);
+  assert.deepEqual(state.results, [{ sequence: 0, sampledAt: 120, processed: true, hands: 1, label: "a", candidates: [{ label: "a", score: null }], landmarks: [[1, 2]], opencv: undefined }]);
   socket.message({ type: "frame_received", sequence: 0 });
   await tick();
   assert.equal(socket.sent.length, 3);
@@ -119,6 +119,15 @@ test("only a matching ACK unlocks a fresh frame and queued bytes block capture",
   await tick();
   assert.equal(socket.sent.length, 3);
   assert.equal(socket.readyState, 3);
+});
+
+test("an early landmark packet does not finish the capture before its inference", async (t) => {
+  const state = await fixture(t);
+  const socket = state.sockets[0];
+  state.ready(socket);
+  const frame = { type: "result", sequence: 2, timestamp_ms: 1000.3, hands: 1 };
+  for (const time of [null, 900, 1000]) socket.message({ ...frame, inference: { observation_timestamp_ms: time } });
+  assert.deepEqual(state.results.map(value => (value as { processed: boolean }).processed), [false, false, true]);
 });
 
 test("service points lose the JPEG letterbox and malformed hands are skipped", () => {

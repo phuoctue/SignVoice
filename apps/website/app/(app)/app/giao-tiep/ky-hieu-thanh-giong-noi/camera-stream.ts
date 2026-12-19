@@ -7,7 +7,7 @@ import { readSignCandidates, type SignCandidate } from "../../../../../lib/sign-
 
 export type CameraMode = "words" | "letters" | "digits" | "all";
 export type StreamState = "connecting" | "ready" | "offline" | "busy" | "timeout" | "expired";
-export type CameraResult = { sequence: number; sampledAt: number; hands: number; label: string | null; candidates: SignCandidate[]; landmarks: unknown; opencv: unknown };
+export type CameraResult = { sequence: number; sampledAt: number; processed: boolean; hands: number; label: string | null; candidates: SignCandidate[]; landmarks: unknown; opencv: unknown };
 
 type Socket = Pick<WebSocket, "addEventListener" | "readyState" | "bufferedAmount" | "send" | "close">;
 type StreamOptions = {
@@ -99,7 +99,10 @@ export function openCameraStream({ mode, signal, issueTicket, openSocket, captur
           awaitingAck = undefined;
           clearTimeout(deadline);
         } else if (message?.type === "result" && pump !== undefined && typeof message.hands === "number") {
+          // A receipt or the first landmarks can precede inference on the same frame.
+          const observed = record(message.inference)?.observation_timestamp_ms;
           onResult({
+            processed: !message.inference || (typeof observed === "number" && typeof message.timestamp_ms === "number" && observed >= message.timestamp_ms - 1),
             sequence: typeof message.sequence === "number" && Number.isSafeInteger(message.sequence) ? message.sequence : -1,
             sampledAt: typeof message.timestamp_ms === "number" ? message.timestamp_ms - performance.timeOrigin : -Infinity,
             hands: message.hands,

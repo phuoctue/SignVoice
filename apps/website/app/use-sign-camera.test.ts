@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import * as flow from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/sign-flow.ts";
+import * as references from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/word-reference.ts";
 import { readServiceHands, type Hand } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/hand-landmarks.ts";
 import type { CameraResult } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/camera-stream.ts";
 import type { SignCandidate } from "../lib/sign-candidates.ts";
@@ -26,7 +27,7 @@ function cameraHook(delayedPermission = false, connections: string[] = []) {
   let receive: (value: CameraResult) => void;
   let capture: (sequence: number, timestamp: number) => Promise<Blob | null>;
   type Camera = { canvas: {current: unknown}; attachVideo(video: unknown): void; status: string; hold: flow.Hold | null; step: flow.Step; togglePause(): void; allow: () => Promise<void>; changeMode: (mode: string) => void; mode: string; next: () => void; stop: () => void; retry: () => void; label: string | null; candidates: SignCandidate[]; notSure: boolean };
-  const exports = {} as { useSignCamera: (language: string, choose: (word: string) => void) => Camera };
+  const exports = {} as { useSignCamera: (language: string, choose: (word: string) => void, duration?: number) => Camera };
   const track = { readyState: "live", addEventListener() {}, getSettings: () => ({}) };
   let grant: () => void = () => {};
   const permission = new Promise<void>(resolve => { grant = resolve; });
@@ -35,6 +36,8 @@ function cameraHook(delayedPermission = false, connections: string[] = []) {
   const document = Object.assign(new EventTarget(), { hidden: false });
   const overlay = {} as typeof import("./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/use-hand-overlay.ts");
   const context = { AbortController, performance: { now: () => now }, document,
+    requestAnimationFrame(fn: () => void) { timers.set(++id, { at: now + 16, fn }); return id; },
+    cancelAnimationFrame(key: number) { timers.delete(key); },
     setTimeout(fn: () => void, delay: number) { timers.set(++id, { at: now + delay, fn }); return id; },
     clearTimeout(key: number) { timers.delete(key); },
     window: Object.assign(new EventTarget(), { isSecureContext: true }), navigator: { mediaDevices: { getUserMedia() {}, enumerateDevices: async () => [] } },
@@ -59,6 +62,7 @@ function cameraHook(delayedPermission = false, connections: string[] = []) {
       }, releaseCamera() {} };
       if (name.endsWith("/auth-session")) return {};
       if (name === "./sign-flow") return flow;
+      if (name === "./word-reference") return references;
       if (name === "./hand-landmarks") return { readServiceHands, drawHands: (_canvas: unknown, hands: Hand[]) => draws.push(hands.length) };
       if (name === "./use-hand-overlay") return overlay;
       if (name === "./camera-stream") return { captureCameraFrame: async () => new Blob(), openCameraStream: ({mode, onResult, onState, capture: take}: {mode: string; onResult: typeof receive; onState(state: string): void; capture: typeof capture}) => {
@@ -80,6 +84,7 @@ function cameraHook(delayedPermission = false, connections: string[] = []) {
   let sequence = 0;
   return {
     grant, recognizedModes, chosen, draws,
+    leave() { context.window.dispatchEvent(new Event("signvoice:leave-camera")); },
     hide() { document.hidden = true; document.dispatchEvent(new Event("visibilitychange")); },
     capture() { return capture(sequence, now); },
     advance(seconds: number) {
@@ -93,14 +98,14 @@ function cameraHook(delayedPermission = false, connections: string[] = []) {
       }
       now = end;
     },
-    suggest(label: string, hand?: Hand, sampledAt = now, seq = sequence++, confirmed = false) {
-      receive({ sequence: seq, sampledAt, hands: 1, label: confirmed ? label : null, candidates: label ? [{ label, score: .5 }, { label: "other", score: .3 }] : [], landmarks: hand ? [hand.points] : [], opencv: {} });
+    suggest(label: string, hand?: Hand, sampledAt = now, seq = sequence++, confirmed = false, processed = true) {
+      receive({ sequence: seq, sampledAt, processed, hands: 1, label: confirmed ? label : null, candidates: label ? [{ label, score: .5 }, { label: "other", score: .3 }] : [], landmarks: hand ? [hand.points] : [], opencv: {} });
     },
-    render(language = "asl") {
+    render(language = "asl", duration?: number) {
       for (const update of updates.splice(0)) update();
       cursor = 0;
       const renderCamera = exports.useSignCamera;
-      const camera = renderCamera(language, word => { chosen.push(word); camera.next(); });
+      const camera = renderCamera(language, word => { chosen.push(word); camera.next(); }, duration);
       camera.attachVideo({ videoWidth: 640, videoHeight: 480 });
       camera.canvas.current = {};
       return camera;
@@ -199,13 +204,17 @@ function fingers(rank = 1) {
 
 async function results(...nextConnections: string[]) {
   const hook = cameraHook(false, ["ready", ...nextConnections]);
-  const view = () => hook.render("vsl");
+  const view = () => hook.render("vsl", 4);
   await view().allow();
   hook.advance(3);
-  hook.suggest("tentative", fingers(), 3000, 0);
+  await hook.capture();
+  hook.suggest("tentative", fingers(), 3000, 0, false, false);
   hook.advance(4);
+  assert.equal(view().step.phase, "recognising");
+  hook.advance(.9);
   hook.suggest("sign", fingers(), 3000, 0, true);
-  hook.advance(1);
+  assert.equal(view().step.phase, "results");
+  hook.advance(.1);
   assert.equal(view().label, "sign", "a later prediction on the same frame still counts");
   return { ...hook, view };
 }
@@ -242,12 +251,13 @@ test("a busy reconnect resumes the countdown without choosing twice", async () =
   assert.deepEqual(h.chosen, ["sign"]);
 });
 
-test("persistent busy is bounded and stopping or hiding cancels backoff", async () => {
-  for (const action of ["stop", "hide", "wait"]) {
+test("persistent busy is bounded and stopping, navigation or hiding cancels backoff", async () => {
+  for (const action of ["stop", "hide", "leave", "wait"]) {
     const h = await results(...Array(10).fill("busy"));
     h.view().next();
     if (action === "stop") h.view().stop();
     if (action === "hide") h.hide();
+    if (action === "leave") h.leave();
     h.advance(30);
     assert.equal(h.recognizedModes.length, action === "wait" ? 5 : 2);
     assert.equal(h.view().status, action === "wait" ? "busy" : undefined);
@@ -257,6 +267,7 @@ test("persistent busy is bounded and stopping or hiding cancels backoff", async 
 test("service skeletons clear on reset, pause, inactivity and empty results", async () => {
   const h = await results();
   h.suggest("", fingers(), 8000, 1);
+  h.advance(.02);
   assert.equal(h.draws.at(-1), 1);
   h.view().next();
   assert.equal(h.draws.at(-1), 0);
@@ -268,17 +279,44 @@ test("service skeletons clear on reset, pause, inactivity and empty results", as
   h.view().togglePause();
   h.advance(3);
   h.suggest("ignored", fingers());
+  h.advance(.02);
   assert.equal(h.draws.at(-1), 1);
   h.advance(1);
   assert.equal(h.draws.at(-1), 0);
   h.view().retry();
-  h.advance(7.9);
-  h.suggest("", fingers(), 39900, 20);
+  h.advance(6.9);
+  h.suggest("", fingers());
+  h.advance(.02);
   assert.equal(h.draws.at(-1), 1);
   h.advance(.1);
   assert.equal(h.view().step.phase, "results");
   assert.equal(h.view().candidates.length, 0);
   assert.equal(h.draws.at(-1), 0);
+});
+
+test("capture finishes at the selected deadline, waits only for outstanding inference and bounds silence", async () => {
+  for (const duration of [2, 2.5, 3, 5.5, 6]) {
+    const h = cameraHook();
+    const view = () => h.render("vsl", duration);
+    await view().allow();
+    assert.equal(await h.capture(), null);
+    h.advance(3);
+    assert.equal(view().step.seconds, duration);
+    h.advance(duration - .01);
+    assert.ok(await h.capture());
+    h.suggest("ready");
+    h.advance(.01);
+    assert.equal(view().step.phase, "results");
+    view().retry();
+    h.advance(3);
+    await h.capture();
+    h.advance(duration);
+    assert.equal(view().step.phase, "recognising");
+    h.suggest("unprocessed", undefined, undefined, 1, false, false);
+    h.advance(1.5);
+    assert.equal(view().step.phase, "results");
+    assert.equal(view().candidates.length, 0);
+  }
 });
 
 test("alternating ranks throttle React progress while every sample resets the hold", async () => {

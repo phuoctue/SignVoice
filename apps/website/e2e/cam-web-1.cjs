@@ -245,6 +245,13 @@ async function translationCoverage(browser, origin) {
   console.log("Optional translation E2E passed (opt-in, gloss-only payload, 503 fallback, stale success/error and TTS).");
 }
 
+async function appClick(page, nextURL, click) {
+  const before = await page.evaluate(() => performance.timeOrigin);
+  await click();
+  await page.waitForURL(nextURL);
+  assert.equal(await page.evaluate(() => performance.timeOrigin), before, "Mode changes preserve the app document");
+}
+
 async function documentClick(page, nextURL, click) {
   const navigated = page.waitForResponse((response) =>
     response.url() === nextURL && response.request().isNavigationRequest());
@@ -265,7 +272,7 @@ async function browserCoverage(browser, origin) {
   page.on("response", (response) => {
     if (/\.(?:wasm|task)$|turbopack-worker/.test(new URL(response.url()).pathname)) detectorAssets.push(response);
   });
-  // The speech mode is another document; its card opens the camera one.
+  // Camera access is scoped to app documents, including the speech mode.
   await page.goto(origin + speech);
   const cameraLink = page.getByTestId("communicate-card-sign-to-speech");
   await cameraLink.waitFor();
@@ -281,13 +288,13 @@ async function browserCoverage(browser, origin) {
     await tab.close();
     await page.bringToFront();
   }
-  await documentClick(page, origin + camera, () => cameraLink.press("Enter"));
+  await appClick(page, origin + camera, () => cameraLink.press("Enter"));
   await grant(page).waitFor();
   assert.equal(await cameraLink.getAttribute("aria-current"), "true");
   assert.deepEqual(await page.evaluate(() => window.cameraChecks.calls), []);
   assert.equal(fixture.tickets, 0);
   const speechLink = page.getByTestId("communicate-card-speech-to-sign");
-  await documentClick(page, origin + speech, () => speechLink.click());
+  await appClick(page, origin + speech, () => speechLink.click());
   await page.goBack();
   await grant(page).waitFor();
   assert.deepEqual(await page.evaluate(() => window.cameraChecks.calls), []);
@@ -297,15 +304,15 @@ async function browserCoverage(browser, origin) {
   await reload;
   await grant(page).waitFor();
   // The plain route shows the same screen without camera access; one press there opens the camera document and starts it once.
-  await documentClick(page, origin + hub,
+  await appClick(page, origin + hub,
     () => page.getByTestId("app-nav").getByRole("link", { name: "Giao tiếp", exact: true }).click());
   await grant(page).waitFor();
   assert.deepEqual(await page.evaluate(() => window.cameraChecks.calls), []);
   await page.evaluate(() => sessionStorage.setItem("signvoice-camera-start", String(Date.now() - 60_000)));
-  await documentClick(page, origin + camera, () => speechLink.click().then(() => page.waitForURL(origin + speech)).then(() => cameraLink.click()));
+  await appClick(page, origin + camera, () => speechLink.click().then(() => page.waitForURL(origin + speech)).then(() => cameraLink.click()));
   await grant(page).waitFor();
   assert.deepEqual(await page.evaluate(() => window.cameraChecks.calls), [], "An old press never starts the camera");
-  await documentClick(page, origin + hub,
+  await appClick(page, origin + hub,
     () => page.getByTestId("app-nav").getByRole("link", { name: "Giao tiếp", exact: true }).click());
   assert.equal(detectorAssets.length, 0, "The hand detector loads only after the camera opens");
   fixture.transport = "pending";
@@ -345,9 +352,8 @@ async function browserCoverage(browser, origin) {
   await grant(page).press("Enter");
   await page.getByRole("alert").filter({ hasText: /đang bận/ }).waitFor();
   await page.waitForFunction(() => document.querySelector("video")?.videoWidth > 0);
-  assert.equal(detectorAssets.length, 0, "VSL recognition no longer loads an overlay detector");
   assert.deepEqual(await page.evaluate(() => window.cspViolations), []);
-  assert.equal(await page.locator("[data-testid=camera-preview] canvas").count(), 0);
+  assert.equal(await page.locator("[data-testid=camera-preview] canvas").count(), 1);
   assert.equal(await page.getByRole("button", { name: "Hiện khung xương" }).count(), 0);
   fixture.transport = "offline";
   await page.getByRole("button", { name: "Thử lại" }).click();
@@ -453,10 +459,11 @@ async function browserCoverage(browser, origin) {
   await grant(page).click();
   await page.getByTestId("camera-result").waitFor();
   assert.equal(await page.evaluate(() => window.cameraChecks.calls.at(-1).video.deviceId), undefined);
-  await documentClick(page, origin + speech, () => speechLink.click());
+  await appClick(page, origin + speech, () => speechLink.click());
+  assert.ok(await page.evaluate(() => window.cameraChecks.tracks.every(track => track.readyState === "ended")));
   await page.goBack();
   await grant(page).click();
-  assert.equal(await page.locator("[data-testid=camera-preview] canvas").count(), 0);
+  assert.equal(await page.locator("[data-testid=camera-preview] canvas").count(), 1);
   await page.getByRole("button", { name: "Dừng camera" }).click();
   await grant(page).waitFor();
   assert.ok(Number(await page.evaluate(() => sessionStorage.getItem("camera-stops"))) >= 4);

@@ -1,5 +1,7 @@
 export default {
   recognitionSettings: "Cài đặt nhận diện",
+  captureDuration: "Thời gian ghi ký hiệu",
+  captureSeconds: "{seconds} giây",
   settingsRecognitionGroup: "Nhận diện",
   settingsSpeechGroup: "Dịch & giọng đọc",
   translationLanguage: "Ngôn ngữ dịch câu",

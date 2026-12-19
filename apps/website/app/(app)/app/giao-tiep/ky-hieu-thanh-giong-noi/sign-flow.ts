@@ -2,11 +2,16 @@ import type { Hand } from "./hand-landmarks.ts";
 import type { SignCandidate } from "../../../../../lib/sign-candidates.ts";
 
 export type Flow = "idle" | "countdown" | "capturing" | "recognising" | "results" | "paused";
-export type Step = { phase: Flow; seconds: number };
+export type Step = { phase: Flow; seconds: number; duration?: number };
+export const defaultCaptureSeconds = 3;
+export function captureDuration(value: unknown) {
+  return typeof value === "number" && value >= 2 && value <= 6 && Number.isInteger(value * 2)
+    ? value : defaultCaptureSeconds;
+}
 export const idle: Step = { phase: "idle", seconds: 0 };
 export const countdown: Step = { phase: "countdown", seconds: 3 };
 
-export function advance(step: Step, action: "start" | "tick" | "tap" | "stop"): Step {
+export function advance(step: Step, action: "start" | "tick" | "tap" | "stop", duration = defaultCaptureSeconds): Step {
   if (action === "stop") return idle;
   if (action === "start") return countdown;
   if (action === "tap") {
@@ -15,8 +20,8 @@ export function advance(step: Step, action: "start" | "tick" | "tap" | "stop"): 
   }
   if (step.seconds > 1) return { ...step, seconds: step.seconds - 1 };
   switch (step.phase) {
-    case "countdown": return { phase: "capturing", seconds: 4 };
-    case "capturing": return { phase: "recognising", seconds: 1 };
+    case "countdown": return { phase: "capturing", seconds: duration, duration };
+    case "capturing": return { phase: "recognising", seconds: 0 };
     case "recognising": return { phase: "results", seconds: 0 };
     default: return step;
   }
