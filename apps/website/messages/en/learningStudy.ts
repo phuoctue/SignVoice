@@ -87,7 +87,7 @@ const learningStudy = {
   "signGuide_camera_title": "Turn on the camera",
   "signGuide_camera_body": "Press “Allow camera” and choose Allow when your browser or phone asks for permission. Once the hand skeleton appears over your hands, you are ready.",
   "signGuide_round_title": "One recognition round",
-  "signGuide_round_body": "Count down 3‑2‑1 → recording bar runs ~4 seconds: perform ONE complete sign at normal speed, starting and ending with your hands at rest.",
+  "signGuide_round_body": "After the 3‑2‑1 countdown, perform one complete sign at normal speed, starting and ending with your hands at rest. Recording lasts 3 seconds by default. Set it to 2–6 seconds in Recognition settings.",
   "signGuide_select_title": "Pick a result",
   "signGuide_select_body": "Up to 3 results appear. Tap one, or keep only one hand in frame with your palm toward the camera: 1 finger (index) = result 1, 2 fingers (index + middle) = result 2, 3 fingers (index + middle + ring) = result 3; hold for about 1 second until the card fills. If none match, press “Try again”.",
   "signGuide_sentence_title": "Build a sentence & pause",

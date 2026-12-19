@@ -21,5 +21,5 @@ export function readSignCandidates(raw: unknown, confirmed: unknown, score: unkn
   if (!candidates.length && typeof confirmed === "string" && confirmed.trim()) {
     candidates.push({ label: confirmed.trim().slice(0, 120), score: readScore(score) });
   }
-  return candidates.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  return candidates;
 }

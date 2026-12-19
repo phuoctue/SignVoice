@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { advance, bestResult, empty, fingerChoice, idle, updateHold } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/sign-flow.ts";
+import { advance, bestResult, captureDuration, empty, fingerChoice, idle, updateHold } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/sign-flow.ts";
 import type { Hand, Point } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/hand-landmarks.ts";
 
 function hand(count: number, mirror = false): Hand {
@@ -52,12 +52,18 @@ test("pause is countdown-only, resume restarts at three and empty captures also 
   }
   assert.equal(step.phase, "capturing");
   assert.equal(advance(step, "tap"), step);
-  for (let i=0; i<4; ++i) step = advance(step, "tick");
+  assert.equal(step.seconds, 3);
+  for (let i=0; i<3; ++i) step = advance(step, "tick");
   assert.equal(step.phase, "recognising");
   step = advance(step, "tick");
   assert.equal(step.phase, "results");
   assert.equal(advance(step, "start").seconds, 3);
   assert.equal(advance(step, "stop"), idle);
+});
+
+test("saved capture duration accepts only half seconds in range", () => {
+  for (const value of [2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6]) assert.equal(captureDuration(value), value);
+  for (const value of [null, "4", 0, 1.5, 3.1, 6.5, Infinity, NaN]) assert.equal(captureDuration(value), 3);
 });
 
 test("use the strongest complete shortlist and prefer confirmed words", () => {

@@ -13,12 +13,13 @@ export function AppLink({ href, onClick, ...props }: Props) {
   return <a {...props} href={targetHref} onClick={(event) => {
     onClick?.(event);
     if (!(href === "/app" || href.startsWith("/app/")) ||
-        unprefixedPath(window.location.pathname) === signToSpeechPath ||
-        unprefixedPath(event.currentTarget.pathname) === signToSpeechPath ||
         event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
         event.shiftKey || event.altKey || event.currentTarget.hasAttribute("download") ||
         (props.target && props.target !== "_self")) return;
     event.preventDefault();
+    if (unprefixedPath(window.location.pathname) === signToSpeechPath && event.currentTarget.pathname !== window.location.pathname) {
+      window.dispatchEvent(new Event("signvoice:leave-camera"));
+    }
     router.push(targetHref);
   }} />;
 }

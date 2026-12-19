@@ -18,6 +18,7 @@ import { dictionarySentence, selectVoice, voiceLocale, type Language, type SignL
 import { record } from "../../../../../lib/auth-session";
 import { nextSignSuggestions } from "../../../../../lib/sign-suggestions";
 import { useSignCamera } from "./use-sign-camera";
+import { captureDuration, defaultCaptureSeconds } from "./sign-flow";
 import { SignGuideButton, SignGuideModal } from "./sign-guide-dialog";
 import "./camera.css";
 
@@ -89,17 +90,19 @@ const modes = Object.entries(modeLabels) as [CameraMode, string][];
 
 const noHands = c("placeOneOrBothHandsInTheFrame");
 
-  const { request } = useAppAccount();
+  const { request, id } = useAppAccount();
+  const settingsKey = id ? `signvoice.camera-settings:${id}` : null;
+  const [captureSeconds, setCaptureSeconds] = useState(defaultCaptureSeconds);
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [translationLanguage, setTranslationLanguage] = useState<Language>("vi");
-  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const fallbackNotices = useRef(new Set<Language>());
   const [guideOpen, setGuideOpen] = useState(false);
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [signLanguage, setSignLanguage] = useState<SignLanguage>("vsl");
   const [voiceLanguage, setVoiceLanguage] = useState<Language>("vi");
   const sourceLanguage: Language = signLanguage === "asl" ? "en" : "vi";
-  const camera = useSignCamera(signLanguage, word => addWord(word, true));
+  const camera = useSignCamera(signLanguage, word => addWord(word, true), captureSeconds);
   const [translated, setTranslated] = useState("");
   const [translationMessage, setTranslationMessage] = useState("");
   const [translating, setTranslating] = useState(false);
@@ -126,10 +129,11 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
   const requesting = camera.phase === "requesting";
   const live = camera.phase === "preview";
   const { label, status, step, hold } = camera;
-  const lost = step.phase === "capturing" && camera.hands === 0;
+  const lost = step.phase === "capturing" && camera.lostHands;
   const paused = step.phase === "paused";
   const counting = step.phase === "countdown";
-  const captureElapsed = step.phase === "capturing" ? Math.min(4, Math.max(0, 4 - step.seconds)) : 0;
+  const duration = step.duration ?? captureSeconds;
+  const captureElapsed = step.phase === "capturing" ? duration - step.seconds : 0;
   const error = signLanguage === "asl" && status === "offline" ? c("aslError") : status && status in connectionErrors ? connectionErrors[status as keyof typeof connectionErrors] : undefined;
   const waiting = requesting ? c("waitingForCameraPermission")
     : status === "connecting" ? c("cameraIsOnConnectingToAI")
@@ -145,7 +149,9 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
   const initialChangeMode = useRef(camera.changeMode);
   useEffect(() => {
     try {
-      const saved = JSON.parse(window.localStorage.getItem("signvoice.camera-settings") ?? "null");
+      const scoped = settingsKey && window.localStorage.getItem(settingsKey);
+      const saved = JSON.parse(scoped ?? window.localStorage.getItem("signvoice.camera-settings") ?? "null");
+      setCaptureSeconds(captureDuration(scoped ? saved?.captureSeconds : undefined));
       if (saved && typeof saved === "object") {
         if (saved.signLanguage === "vsl" || saved.signLanguage === "asl") setSignLanguage(saved.signLanguage);
         if (saved.voiceLanguage === "vi" || saved.voiceLanguage === "en") setVoiceLanguage(saved.voiceLanguage);
@@ -154,17 +160,17 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
         if (["words", "letters", "digits", "all"].includes(saved.mode)) initialChangeMode.current(saved.mode);
       }
     } catch { /* Use defaults if storage is unavailable. */ }
-    setSettingsLoaded(true);
-  }, []);
+    setLoadedKey(settingsKey);
+  }, [settingsKey]);
 
   useEffect(() => {
-    if (!settingsLoaded) return;
+    if (!settingsKey || loadedKey !== settingsKey) return;
     try {
-      window.localStorage.setItem("signvoice.camera-settings", JSON.stringify({
-        mode: camera.mode, autoSpeak, signLanguage, voiceLanguage, translationLanguage,
+      window.localStorage.setItem(settingsKey, JSON.stringify({
+        mode: camera.mode, autoSpeak, signLanguage, voiceLanguage, translationLanguage, captureSeconds,
       }));
     } catch { /* Keep the current settings for this visit. */ }
-  }, [settingsLoaded, camera.mode, autoSpeak, signLanguage, voiceLanguage, translationLanguage]);
+  }, [loadedKey, settingsKey, camera.mode, autoSpeak, signLanguage, voiceLanguage, translationLanguage, captureSeconds]);
 
   const closeModeMenu = useCallback((returnFocus: boolean) => {
     setModeMenuOpen(false);
@@ -458,6 +464,15 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
                           </div>
                         </div>
                       )}
+                      <label className="camera-settings-field">
+                        <span className="camera-mode-section-label">{c("captureDuration")}</span>
+                        <select className="camera-segment-btn" value={captureSeconds}
+                          onChange={event => setCaptureSeconds(captureDuration(Number(event.target.value)))}>
+                          {Array.from({ length: 9 }, (_, i) => 2 + i / 2).map(seconds => (
+                            <option key={seconds} value={seconds}>{c("captureSeconds", { seconds })}</option>
+                          ))}
+                        </select>
+                      </label>
                       <div className="camera-settings-field">
                         <span id={signLangGroupId} className="camera-mode-section-label">{c("signLanguage")}</span>
                         <fieldset className="camera-segment-grid" aria-labelledby={signLangGroupId}>
@@ -615,7 +630,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
               <div
                 className="camera-capturing"
                 data-testid="camera-capturing"
-                style={{ "--capture-step": String(captureElapsed / 4) } as CSSProperties}
+                style={{ "--capture-duration": `${duration}s`, "--capture-step": String(captureElapsed / duration) } as CSSProperties}
               >
                 <div className="camera-capturing-row">
                   <span className="camera-rec-dot" aria-hidden="true" />
@@ -626,7 +641,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
                   className="camera-capture-bar"
                   role="progressbar"
                   aria-valuemin={0}
-                  aria-valuemax={4}
+                  aria-valuemax={duration}
                   aria-valuenow={captureElapsed}
                   aria-label={c("captureNow", { seconds: step.seconds })}
                 >
