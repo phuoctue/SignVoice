@@ -171,7 +171,7 @@ if (!scope.document && typeof scope.importScripts === "function") {
 			if (!hands || !pose) throw new Error("DETECTOR_NOT_READY");
 			const body = pose.detectForVideo(data.frame, data.timestampMs);
 			const result = hands.detectForVideo(data.frame, data.timestampMs);
-			const selected = selection.select(result.landmarks.map((points, i) => ({ points, score: result.handedness[i]?.[0]?.score })), body.landmarks, data.frame.width / data.frame.height, data.timestampMs);
+			const selected = selection.select(result.landmarks.map((points, i) => ({ points, score: result.handedness[i]?.[0]?.score, side: result.handedness[i]?.[0]?.categoryName })), body.landmarks, data.frame.width / data.frame.height, data.timestampMs);
 			const frame = toLandmarkFrame(
 				{ landmarks: selected.indices.map(i => result.landmarks[i]), handedness: selected.indices.map(i => result.handedness[i]) },
 				{ landmarks: selected.pose ? [selected.pose] : [] },

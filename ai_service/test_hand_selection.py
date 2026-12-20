@@ -25,6 +25,76 @@ def pose(scale=1., x=.5):
 
 
 class HandSelectionTests(unittest.TestCase):
+    def test_corner_face_cannot_override_pose_wrist_evidence(self):
+        primary = pose(x=.51)
+        hands = [moved(.5), moved(.5, .2)]
+        primary[[15, 16], :3] = [h[0] for h in hands]
+        selection = HandSelection()
+        for i in range(18):
+            subject = np.array([.18, .2, .16]) if i < 3 or 13 <= i <= 16 else np.array([.51, .35, .2])
+            indices, chosen = selection.select(hands, [primary], stamp=i * 125, subject=subject)
+            self.assertIs(chosen, primary)
+            self.assertEqual(len(indices), 0 if i == 0 else 2)
+
+    def test_primary_pose_requires_three_consecutive_challenger_wins(self):
+        primary, other = pose(.7, .3), pose(.7, .8)
+        hands = [moved(.5, -.18)]
+        primary[15, :3] = hands[0][0]
+        other[15, :3] = moved(.5, .32)[0]
+        selection = HandSelection()
+        self.assertIs(selection.select(hands, [other, primary], stamp=0)[1], primary)
+        challenger_hands = [moved(.5, .32)]
+        for i, expected in enumerate([primary, primary, other], 1):
+            bodies = [other, primary] if i % 2 else [primary, other]
+            self.assertIs(selection.select(challenger_hands, bodies, stamp=i * 125)[1], expected)
+        selection.reset()
+        self.assertIs(selection.select(hands, [primary], stamp=0)[1], primary)
+        self.assertIsNone(selection.select(hands, [], stamp=125, subject=np.array([.8, .2, .2]))[1])
+
+    def test_matching_wrists_beat_larger_unmatched_pose_on_acquisition(self):
+        primary, other = pose(.65, .8), pose(1., .3)
+        hands = [moved(.5, .32)]
+        primary[15, :3] = hands[0][0]
+        self.assertIs(HandSelection().select(hands, [other, primary])[1], primary)
+
+    def test_corner_face_keeps_word_stream_onset_at_zero(self):
+        from .gesturesign_stream import WordStream
+        from .gesturesign_word import HolisticDetector
+        primary = pose(x=.51)
+        primary[15, :3] = HAND[0]
+        detector = HolisticDetector.__new__(HolisticDetector)
+        detector.selection = HandSelection()
+        detector.model = Mock()
+        detector.face_model = Mock()
+        detector.face_model.process.return_value.detections = [SimpleNamespace(location_data=SimpleNamespace(
+            relative_bounding_box=SimpleNamespace(xmin=.1, ymin=.12, width=.16, height=.16)))]
+        landmarks = lambda rows: SimpleNamespace(landmark=[SimpleNamespace(x=x, y=y, z=z) for x, y, z in rows])
+        body = SimpleNamespace(landmark=[SimpleNamespace(x=x, y=y, z=z, visibility=v) for x, y, z, v in primary])
+        detector.model.process.return_value = SimpleNamespace(face_landmarks=None, pose_landmarks=body,
+            left_hand_landmarks=landmarks(HAND), right_hand_landmarks=None)
+        with patch('ai_service.gesturesign_stream.HolisticDetector', return_value=detector), patch('ai_service.gesturesign_stream.WordRecognizer'):
+            stream = WordStream('unused')
+            stream.reset(explicit=True)
+            for i in range(3):
+                stream.process(dict(timestamp_ms=i * 125, sequence=i), np.zeros((480, 480, 3), np.uint8))
+            self.assertEqual(list(stream.timestamps), [0, 125, 250])
+
+    def test_adjacent_confirmed_same_side_accepts_changed_hand_extent(self):
+        selection = HandSelection()
+        for stamp in (0, 125):
+            selection.select([moved(.4)], stamp=stamp, sides=['left'])
+        self.assertEqual(selection.select([HAND], stamp=250, sides=['left'])[0], [0])
+        self.assertEqual(selection.select([HAND], stamp=375, sides=['right'])[0], [])
+
+    def test_confirmed_small_hand_survives_pose_relative_size_dip(self):
+        primary = pose()
+        primary[15, :3] = HAND[0]
+        selection = HandSelection()
+        for stamp in (0, 125):
+            selection.select([moved(.4)], [primary], stamp=stamp, sides=['left'])
+        self.assertEqual(selection.select([moved(.2)], [primary], stamp=250, sides=['left'])[0], [0])
+        self.assertEqual(HandSelection().select([moved(.2)], [primary], sides=['left'])[0], [])
+
     def test_evaluator_counts_background_hands_across_the_entire_composite(self):
         from .evaluate_hand_selection import wrong_person_hands
         frame = np.full((543, 3), np.nan)

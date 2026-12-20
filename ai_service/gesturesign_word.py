@@ -135,7 +135,8 @@ class HolisticDetector:
                 hands.append(frame[start:start + 21])
                 slots.append(start)
         self.stamp = stamp
-        indices, _ = self.selection.select(hands, poses, aspect, stamp, subject=subject)
+        indices, _ = self.selection.select(hands, poses, aspect, stamp, subject=subject,
+            sides=['left' if start == 468 else 'right' for start in slots])
         self.confirmed_frame = None
         if self.pending is not None and self.selection.confirmed_previous:
             previous, previous_slots, previous_stamp = self.pending

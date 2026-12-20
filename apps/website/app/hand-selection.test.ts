@@ -13,6 +13,41 @@ function pose(scale = 1, x = .5) {
 }
 const move = (scale = 1, x = 0, y = 0) => hand.map(p => ({ x: .48 + (p.x - .48) * scale + x, y: .68 + (p.y - .68) * scale + y, z: 0 }));
 
+test("pose wrist evidence and three consecutive wins stabilize primary identity", () => {
+  const primary = pose(.7, .3), other = pose(.7, .8), filter = new HandSelection();
+  const current = [{ points: move(.5, -.18) }], challenger = [{ points: move(.5, .32) }];
+  primary[15] = { ...current[0].points[0], visibility: 1 };
+  other[15] = { ...challenger[0].points[0], visibility: 1 };
+  assert.equal(filter.select(current, [other, primary], 1, 0).pose, primary);
+  for (const [i, expected] of [primary, primary, other].entries()) {
+    assert.equal(filter.select(challenger, i % 2 ? [primary, other] : [other, primary], 1, (i + 1) * 125).pose, expected);
+  }
+  filter.reset();
+  assert.equal(filter.select(current, [primary], 1, 0).pose, primary);
+  assert.equal(filter.select(current, [], 1, 125).pose, undefined);
+});
+
+test("matching wrists beat a larger unmatched pose when acquiring the signer", () => {
+  const primary = pose(.65, .8), other = pose(1, .3), hands = [{ points: move(.5, .32) }];
+  primary[15] = { ...hands[0].points[0], visibility: 1 };
+  assert.equal(new HandSelection().select(hands, [other, primary], 1, 0).pose, primary);
+});
+
+test("adjacent confirmed same-side observation survives changing extent but not opposite side", () => {
+  const filter = new HandSelection();
+  for (const stamp of [0, 125]) filter.select([{ points: move(.4), side: "left" }], [], 1, stamp);
+  assert.deepEqual(filter.select([{ points: hand, side: "left" }], [], 1, 250).indices, [0]);
+  assert.deepEqual(filter.select([{ points: hand, side: "right" }], [], 1, 375).indices, []);
+});
+
+test("a confirmed hand stays visible through a pose-relative size dip", () => {
+  const primary = pose(), filter = new HandSelection();
+  primary[15] = { ...hand[0], visibility: 1 };
+  for (const stamp of [0, 125]) filter.select([{ points: move(.4), side: "left" }], [primary], 1, stamp);
+  assert.deepEqual(filter.select([{ points: move(.2), side: "left" }], [primary], 1, 250).indices, [0]);
+  assert.deepEqual(new HandSelection().select([{ points: move(.2), side: "left" }], [primary], 1, 0).indices, []);
+});
+
 test("a matching primary pose wrist keeps extended signing beyond the shoulder radius", () => {
   const primary = pose(), filter = new HandSelection();
   primary[15] = { x: .05, y: .98, z: 0, visibility: 1 };

@@ -9,6 +9,8 @@ export const ASSETS = {
   mediapipeWasm: 'asl/vendor/mediapipe/wasm',
   /** Folder with the MediaPipe .task models. */
   mediapipeModels: 'asl/vendor/mediapipe/models/',
+  handModel: 'sign-practice/hand_landmarker.task',
+  poseModel: 'sign-practice/pose_landmarker_lite.task',
   /** Folder with onnxruntime's WASM runtime. */
   ortRuntime: 'asl/vendor/ort/',
   signModel: 'asl/models/model.original.onnx',
