@@ -156,6 +156,7 @@ export default {
   translatePrivacy: "Chỉ khi chọn “Dịch sang tiếng Anh”, câu đã chỉnh sửa mới được gửi đến Gemini.",
   composedSentence: "Câu tiếng Việt",
   composePrivacy: "“Dịch câu” gửi chuỗi từ tới AI tạo câu của SignVoice để viết hoa và đặt dấu câu.",
+  unmappedAslGloss: "Một số từ ASL chưa có nghĩa tiếng Việt và được đánh dấu [ASL: ...]. Hãy thay các phần đánh dấu bằng tiếng Việt trước khi đọc hoặc dịch sang tiếng Anh.",
   composeFallback: "AI tạo câu chưa khả dụng. Đang hiển thị câu dự phòng từ từ điển; bạn có thể chỉnh sửa.",
   translateComposedSentence: "Dịch sang tiếng Anh",
   clearSentenceConfirm: "Xóa toàn bộ câu đang ghép?",

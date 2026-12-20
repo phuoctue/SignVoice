@@ -132,6 +132,9 @@ async function prepareContext(context, { dark = true } = {}) {
       socket.send(
         JSON.stringify({
           type: "result",
+          sequence: header.sequence,
+          timestamp_ms: header.timestamp_ms,
+          inference: { observation_timestamp_ms: header.timestamp_ms },
           hands: 2,
           confirmed: state.word,
           score: 0.86,
@@ -331,7 +334,9 @@ async function run() {
   }
 }
 
-run().catch((err) => {
+module.exports = { prepareContext, resolvePlaywright };
+
+if (require.main === module) run().catch((err) => {
   console.error(err);
   process.exit(1);
 });

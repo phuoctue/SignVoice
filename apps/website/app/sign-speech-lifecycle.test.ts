@@ -27,6 +27,8 @@ function page(cameraOverrides: Record<string, unknown> = {}, storage = new Map<s
   const events: string[] = [];
   const calls: {url: string; body: unknown}[] = [];
   const saved: string[] = [];
+  const documentEvents = new Map<string, () => void>();
+  const documentStub = { hidden: false, addEventListener: documentEvents.set.bind(documentEvents), removeEventListener: documentEvents.delete.bind(documentEvents) };
   let acceptPrivacy = true;
   const exports = {} as { default: () => Node };
   const jsx = (type: unknown, props: Node["props"]) => ({ type, props });
@@ -39,7 +41,7 @@ function page(cameraOverrides: Record<string, unknown> = {}, storage = new Map<s
       confirm(message: string) { events.push(message); return acceptPrivacy; },
       addEventListener() {}, removeEventListener() {},
       speechSynthesis: { getVoices: () => voices, speak(reading: SpeechSynthesisUtterance) { readings.push(reading); spoken.push(reading.text); }, cancel: () => { cancellations++; } } },
-    document: { hidden: false, addEventListener() {}, removeEventListener() {} },
+    document: documentStub,
     require(name: string) {
       if (name === "react/jsx-runtime") return { jsx, jsxs: jsx };
       if (name === "react") return {
@@ -86,8 +88,68 @@ function page(cameraOverrides: Record<string, unknown> = {}, storage = new Map<s
   click("addToSentence");
   return { render, find, click, spoken, events, calls, saved, readings, voices, reject: () => rejectTranslation(), acceptPrivacy(value: boolean) { acceptPrivacy = value; }, resolve: (text: unknown) => resolveTranslation(typeof text === "string" ? {text} : text),
     expire() { status = "expired"; render(); },
+    hide() { documentStub.hidden = true; documentEvents.get("visibilitychange")?.(); },
     get cancellations() { return cancellations; }, get signal() { return translationSignal; } };
 }
+
+test("edited drafts survive tab hiding and language settings while stale requests are aborted", async () => {
+  const view = page({label: "tôi"});
+  const compose = view.click("translateSentence");
+  view.resolve({text: "Tôi.", used_lm: true, status: "punctuated"});
+  await compose;
+  view.find(view.render(), n => n.type === "textarea")?.props.onChange?.({currentTarget: {value: "Tôi muốn học."}});
+  view.hide();
+  assert.equal(view.find(view.render(), n => n.type === "textarea")?.props.value, "Tôi muốn học.");
+  view.click("recognitionSettings");
+  const groups: Node[] = [];
+  view.find(view.render(), n => { if (n.type === "fieldset") groups.push(n); return false; });
+  for (const group of groups.slice(-2)) {
+    const english = view.find(group, n => n.type === "button" && (n.props as Record<string, unknown>).lang === "en");
+    assert.ok(english);
+    english.props.onClick?.();
+    assert.equal(view.find(view.render(), n => n.type === "textarea")?.props.value, "Tôi muốn học.");
+  }
+  const pending = view.click("translateComposedSentence");
+  view.hide();
+  assert.equal(view.signal?.aborted, true);
+  view.resolve("Stale English");
+  await pending;
+  assert.equal(view.find(view.render(), n => n.type === "textarea")?.props.value, "Tôi muốn học.");
+  assert.deepEqual(view.spoken, []);
+  assert.equal(view.find(view.render(), n => n.props.children === "Stale English"), undefined);
+});
+
+test("ASL glosses are mapped to Vietnamese before compose and Gemini receives Vietnamese source", async () => {
+  const view = page({label: "hello"}, new Map([["signvoice.camera-settings:account", JSON.stringify({signLanguage: "asl", translationLanguage: "en"})]]));
+  const pending = view.click("translateSentence");
+  assert.deepEqual(JSON.parse(JSON.stringify(view.calls[0])), {url: "/sign-ai/v1/compose", body: {words: ["xin chào"]}});
+  view.resolve({text: "Xin chào.", used_lm: true, status: "punctuated"});
+  await pending;
+  view.click("playSpeech");
+  assert.equal(view.readings[0].lang, "vi-VN");
+  assert.equal(view.spoken[0], "Xin chào.");
+  const translation = view.click("translateComposedSentence");
+  assert.deepEqual(JSON.parse(JSON.stringify(view.calls[1])), {url: "/api/v1/sign-translate", body: {words: ["Xin", "chào."], from: "vi", to: "en"}});
+  view.resolve("Hello.");
+  await translation;
+});
+
+test("unmapped ASL glosses stay marked with a notice until replaced with Vietnamese", async () => {
+  const view = page({label: "unmapped-gloss"}, new Map([["signvoice.camera-settings:account", JSON.stringify({signLanguage: "asl", translationLanguage: "en"})]]));
+  await view.click("translateSentence");
+  assert.equal(view.calls.length, 0);
+  assert.equal(view.find(view.render(), n => n.type === "textarea")?.props.value, "[ASL: unmapped-gloss]");
+  assert.ok(view.find(view.render(), n => n.props.children === "unmappedAslGloss"));
+  assert.equal(view.find(view.render(), n => n.type === "button" && n.props.children === "translateComposedSentence")?.props.disabled, true);
+  await view.click("translateComposedSentence");
+  assert.equal(view.calls.length, 0);
+  view.find(view.render(), n => n.type === "textarea")?.props.onChange?.({currentTarget: {value: "Tôi học."}});
+  assert.equal(view.find(view.render(), n => n.props.children === "unmappedAslGloss"), undefined);
+  const pending = view.click("translateComposedSentence");
+  assert.equal((view.calls[0].body as {from: string}).from, "vi");
+  view.resolve("I study.");
+  await pending;
+});
 
 test("the duration selector saves only for the signed-in account and restores a half second", () => {
   const storage = new Map<string, string>();

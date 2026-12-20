@@ -158,6 +158,7 @@ export default {
   translatePrivacy: "Only “Translate to English” sends your edited sentence to Gemini.",
   composedSentence: "Vietnamese sentence",
   composePrivacy: "“Translate sentence” sends the words to SignVoice sentence AI for capitalization and punctuation.",
+  unmappedAslGloss: "Some ASL words have no Vietnamese mapping and are marked [ASL: ...]. Replace the marked words with Vietnamese before reading aloud or translating to English.",
   composeFallback: "Sentence AI is unavailable. Showing a dictionary fallback; you can edit it.",
   translateComposedSentence: "Translate to English",
   clearSentenceConfirm: "Clear the entire sentence?",
