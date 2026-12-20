@@ -61,7 +61,7 @@ Hết quyền dữ liệu live sau 7 ngày; dọn vật lý theo mục tiêu tr�
 
 Ghi outbox discard/convert/cooldown grant (deviceHash/lastGrantedAt) cùng DB transaction rồi xuất async ra ledger ngoài backup; lag hoạt động bình thường tối đa cho phép 60s, quá hạn báo DR degraded, không chặn discard commit. Expiry suy ra từ grant+7d, không cần ledger expiry. Restore dùng watermark liên tục thật và gap rule: cô lập guest có thể đã chuyển, thu hồi session restore, chặn cấp lượt đến R+24h và xác minh/owner duyệt trước mở phần dịch vụ an toàn. Xóa mọi managed backup copy khi hết hạn chỉ trong task được owner cho phép; keys/tooling không thuộc guest data. Artifact Lead có đề xuất OPERATIONS/restore procedure; tài liệu này không cho phép chạy.
 
-Gateway loại ticket khỏi request chuyển tiếp và log ứng dụng. Định danh bản cài đặt cũng được che trong log API. Gateway chuyển nguyên dữ liệu nhận diện tới AI trên loopback, dùng **181 từ / probability_ensemble**.
+Gateway loại ticket khỏi request chuyển tiếp và log ứng dụng. Định danh bản cài đặt cũng được che trong log API. Gateway chuyển nguyên dữ liệu nhận diện tới AI trên loopback, dùng **GestureSign 208** cho chế độ từ.
 
 ## Chạy web và Android
 

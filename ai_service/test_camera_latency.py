@@ -12,8 +12,7 @@ class CameraModelTests(unittest.TestCase):
         from .server import app
         engine = Mock()
         engine.info.return_value = {'ready': True}
-        with patch('ai_service.engine.Engine',return_value=engine), patch(
-                'ai_service.model_selection.resolve_selection',return_value={'model_dir':'unused'}):
+        with patch('ai_service.engine.Engine',return_value=engine):
             with TestClient(app) as client:
                 with client.websocket_connect('/v1/stream') as socket:
                     socket.send_json({'mode':'all','vision':True})

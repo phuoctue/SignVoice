@@ -7895,7 +7895,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restModeDigits => 'Digits';
 
   @override
-  String get restModeAll => 'All';
+  String get restModeAll => 'Letters and digits';
 
   @override
   String get restResultsAndSentence => 'Results & Sentence';

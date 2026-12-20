@@ -8,19 +8,6 @@ from .engine import VideoSession
 
 
 class DeliveryTests(unittest.TestCase):
-    def test_fresh_completed_word_is_delivered_after_hands_lowered_once(self):
-        session=self.session(held=False,observed=1150)
-        session.recognizer=SimpleNamespace(labels=['nghe'],mode='words')
-        session.allowed={'nghe'}
-        session.worker=SimpleNamespace(poll_with_details=lambda:(
-            ((0,.95,0.,True),np.array([.95]),False,None,{'label':'nghe','time':1.}),
-            {'prediction_timestamp_ms':1000,'observation_timestamp_ms':1150}))
-        result=session._decision_fields(np.zeros(126),[],1150)
-        self.assertEqual(result['confirmed'],'nghe')
-        self.assertEqual(len(result['events']),1)
-        self.assertEqual(session._decision_fields(np.zeros(126),[],1150)['events'],[])
-        self.assertIsNone(session._decision_fields(np.zeros(126),[],1300)['confirmed'])
-
     def session(self, held=True, observed=4000):
         session=VideoSession.__new__(VideoSession)
         session.recognizer=SimpleNamespace(labels=['ô'])
@@ -51,7 +38,7 @@ class DeliveryTests(unittest.TestCase):
         from .recognition_worker import RecognitionWorker
         done=threading.Event()
         class Session:
-            recognizer=SimpleNamespace(mode='letters',word_head=None,domain_collision=lambda scores:None)
+            recognizer=SimpleNamespace(mode='letters',domain_collision=lambda scores:None)
             events=[];decision=SimpleNamespace(smoothed=None)
             hold=SimpleNamespace(anchor=None);output=None;last_prediction=-np.inf
             def update(self,p,w,now,**kw):self.last_prediction=now
@@ -95,7 +82,6 @@ class DeliveryTests(unittest.TestCase):
         session=Session()
         engine=SimpleNamespace(info=lambda:{'ready':True},session=lambda *a:session)
         with patch('ai_service.engine.Engine',return_value=engine),patch(
-                'ai_service.model_selection.resolve_selection',return_value={'model_dir':'unused'}),patch(
                 'ai_service.server.read_header',return_value=({'timestamp_ms':1000,'sequence':0},None)),patch(
                 'ai_service.server.decode_frame',return_value=({},None)):
             with TestClient(app) as client:

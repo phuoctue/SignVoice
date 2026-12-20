@@ -5,21 +5,6 @@ import time
 import numpy as np
 
 
-def prediction_index(batch, mode):
-    """Use one fresh measured hand, even when a word batch ends with empty frames."""
-    if not batch:
-        return -1
-    last = len(batch) - 1
-    if mode != 'words' or np.any(batch[last][0]):
-        return last
-    for index in range(last - 1, -1, -1):
-        if batch[last][2] - batch[index][2] > .25:
-            break
-        if np.any(batch[index][0]):
-            return index
-    return last
-
-
 class RecognitionWorker:
     def __init__(self, session):
         self.session = session
@@ -93,14 +78,13 @@ class RecognitionWorker:
                     self.last_inference_ms = None
                 started = time.perf_counter()
                 before = self.session.last_prediction
-                prediction_at = prediction_index(batch, mode)
+                prediction_at = len(batch) - 1
                 for i, (pose, wrist, now, anchor) in enumerate(batch):
                     self.session.update(pose, wrist, now, allow_prediction=i == prediction_at, context=anchor)
                 output = self.session.output
                 smoothed = self.session.decision.smoothed
                 scores = None if smoothed is None else smoothed.copy()
                 collision = None if scores is None else self.session.recognizer.domain_collision(scores)
-                head = self.session.recognizer.word_head
                 batch_ms = round(1000 * (time.perf_counter() - started), 1)
                 prediction_ran = self.session.last_prediction != before
                 if prediction_ran:
@@ -112,8 +96,7 @@ class RecognitionWorker:
                     prediction_ran=prediction_ran,
                     observation_timestamp_ms=round(1000 * batch[-1][2]) if batch else None,
                     observations=len(batch), observation_overruns=self.overruns,
-                    prediction_scheduler='latest_observed_word_v1',
-                    word=dict(head.last_diagnostics) if head is not None else {})
+                    prediction_scheduler='latest_v1')
                 with self.condition:
                     if generation == self.generation:
                         if self.journal is not None and batch:

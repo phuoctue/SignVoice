@@ -12531,7 +12531,7 @@ abstract class AppLocalizations {
   /// No description provided for @restModeAll.
   ///
   /// In vi, this message translates to:
-  /// **'Tất cả'**
+  /// **'Chữ và số'**
   String get restModeAll;
 
   /// No description provided for @restResultsAndSentence.

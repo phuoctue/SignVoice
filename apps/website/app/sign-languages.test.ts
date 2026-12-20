@@ -12,8 +12,12 @@ test('offline dictionary covers every original ASL label and current VSL demo wo
     assert.ok(dictionary.en[sign]?.text, sign);
     assert.ok(dictionarySentence([label], "en", "vi"), label);
   }
-  for (const word of read('../../../backend/src/config/demo-vocab.json')) assert.ok(dictionary.vi[word]?.text, word);
-  for (const word of read('../lib/vsl-model-labels.json')) assert.ok(dictionary.vi[word]?.text, word);
+  const words = read('../../../ai_service/models/gesturesign_208/model200_labels.json').words;
+  assert.equal(words.length, 208);
+  assert.deepEqual(words, read('../../../backend/src/config/demo-vocab.json'));
+  assert.deepEqual(new Set(read('../lib/sign-sentences.json').flat()), new Set(words));
+  for (const word of words) assert.ok(dictionary.vi[word]?.text, word);
+  assert.equal(dictionarySentence(['con mèo'], 'vi', 'en'), 'cat');
 });
 test('voice locale is independent from sign language and translates whole glosses', () => {
   assert.equal(voiceLocale('en'), 'en-US');

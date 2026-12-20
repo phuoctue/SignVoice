@@ -23,7 +23,6 @@ services:
       - /home/app/.cache:size=64m,uid=10001,gid=10001
     environment:
       AI_UPSTREAM_TOKEN: ${AI_UPSTREAM_TOKEN:?Set the shared server secret}
-      AI_WORD_GESTURESIGN: ${AI_WORD_GESTURESIGN:-1}
       AI_MAX_SESSIONS: "1"
       AI_TRACE_DIR: ""
     logging: *logs

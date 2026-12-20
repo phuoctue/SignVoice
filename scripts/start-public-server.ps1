@@ -275,9 +275,7 @@ try {
         } finally { Pop-Location }
     }
     if (-not $SkipAi) {
-    $selectedOutput = & $aiPython -m ai_service.model_selection resolve
-    if ($LASTEXITCODE) { throw 'Selected AI model is not valid.' }
-    $selected = $selectedOutput | ConvertFrom-Json
+    $glyphs = Get-Content -LiteralPath 'ai_service/model_bundle.json' -Raw | ConvertFrom-Json
     $aiHealth = $null
     try { $aiHealth = Invoke-RestMethod -Uri "http://127.0.0.1:$AiPort/health" -TimeoutSec 5 } catch { }
     if (-not $aiHealth) {
@@ -305,12 +303,13 @@ try {
     } elseif (Record-Alive $oldState.managedAi) {
         $managedAi = $oldState.managedAi; $managedAiWrapper = $oldState.managedAiWrapper
     }
-    if (-not $aiHealth.ready -or $aiHealth.model_manifest_sha256 -ne $selected.manifest_sha256 -or
+    if (-not $aiHealth.ready -or $aiHealth.word_engine -ne 'gesturesign_208' -or
+        $aiHealth.word_classes -ne 208 -or -not $aiHealth.segment_control -or $aiHealth.model_manifest_sha256 -ne $glyphs.manifest_sha256 -or
         $aiHealth.runtime_sha256 -ne (Get-FileHash -LiteralPath 'ai_service/model_runtime.py' -Algorithm SHA256).Hash.ToLowerInvariant() -or
         $aiHealth.camera_adapter_sha256 -ne (Get-FileHash -LiteralPath 'ai_service/engine.py' -Algorithm SHA256).Hash.ToLowerInvariant()) {
         throw 'AI is running a different model/code. Stop that AI service explicitly, then run this command again.'
     }
-    Write-Host "AI ready: $($aiHealth.word_classes) words; keeping the selected model."
+    Write-Host "AI ready: $($aiHealth.word_classes) words; GestureSign."
     } else {
         Write-Host 'Starting UI/API preview without starting the AI service.'
     }

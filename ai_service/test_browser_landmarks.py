@@ -30,7 +30,7 @@ class BrowserLandmarkTests(unittest.TestCase):
                 model_sha256='a'*64,timestamp_ms=125,width=640,height=480,
                 landmarks=[points],handedness=['Left']))
 
-    def test_ensemble_hand_slots(self):
+    def test_glyph_hand_slots(self):
         meta = self.packet()
         a = meta['hand_observation']['landmarks'][0]
         b = [[x + .4, y, z] for x, y, z in a]

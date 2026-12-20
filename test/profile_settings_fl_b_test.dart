@@ -293,10 +293,10 @@ void main() {
           .toSet();
       expect(colorTops, hasLength(1), reason: '4 avatar color swatches share 1 row');
 
-      // 4) AboutScreen: no yellow 181-word warning banner.
+      // 4) AboutScreen: no yellow vocabulary warning banner.
       await tester.pumpWidget(wrap(const AboutScreen()));
       await tester.pumpAndSettle();
-      expect(find.textContaining('181 từ'), findsNothing);
+      expect(find.textContaining(RegExp(r'\d+ từ')), findsNothing);
       expect(find.byIcon(Icons.warning_amber_outlined), findsNothing);
       expect(tester.takeException(), isNull);
     },

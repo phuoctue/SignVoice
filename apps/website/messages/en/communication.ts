@@ -95,7 +95,7 @@ export default {
   wordsPhrases: "Words/phrases",
   letters: "Letters",
   digits: "Digits",
-  all: "All",
+  all: "Letters and digits",
   addedLowerYourHandsOrMoveOnToThe: "Added. Lower your hands or move on to the next sign.",
   placeOneOrBothHandsInTheFrame: "Place one or both hands in the frame",
   waitingForCameraPermission: "Waiting for camera permission…",

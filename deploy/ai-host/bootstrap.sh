@@ -31,7 +31,7 @@ install -d -m 0700 /etc/signvoice-ai
 config=/etc/signvoice-ai/host.env
 if [[ ! -e $config ]]; then
     token=$(openssl rand -hex 32)
-    printf 'AI_HOSTNAME=%s\nAI_UPSTREAM_TOKEN=%s\nAI_WORD_GESTURESIGN=1\n' "$hostname" "$token" > "$config"
+    printf 'AI_HOSTNAME=%s\nAI_UPSTREAM_TOKEN=%s\n' "$hostname" "$token" > "$config"
     unset token
 fi
 chmod 0600 "$config"

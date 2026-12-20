@@ -143,7 +143,9 @@ def main():
     if capture.get('schema') != 'signvoice_camera_diagnostic_v1': raise ValueError('Unsupported diagnostic schema')
     config = json.loads((args.model_dir/'recognizer_config.json').read_text(encoding='utf-8'))
     identity = capture.get('worker_identity') or {}
-    if identity.get('model_hashes') != config['sha256']: raise ValueError('Recorded bundle differs from supplied bundle')
+    if (identity.get('model_hashes') != runtime.GLYPH_HASHES or
+            hashlib.sha256((args.model_dir/'recognizer_config.json').read_bytes()).hexdigest() != identity.get('manifest_sha256')):
+        raise ValueError('Recorded bundle differs from supplied bundle')
     actual = hashlib.sha256(Path(runtime.__file__).read_bytes()).hexdigest()
     if identity.get('code_sha256', {}).get('model_runtime.py') != actual: raise ValueError('Recorded feature runtime differs')
     snapshots = capture.get('pixel_capture', {}).get('frames', [])

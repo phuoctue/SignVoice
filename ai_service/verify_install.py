@@ -19,10 +19,8 @@ async def verify(url):
         response = await client.get(url + '/health')
         response.raise_for_status()
         health = response.json()
-    if not health.get('ready') or health.get('word_classes', 0) < 1:
-        raise RuntimeError('AI is not ready with a complete model.')
-    if not health.get('embedding_enabled') and health.get('word_engine') not in ('probability_ensemble','gesturesign_208'):
-        raise RuntimeError('Expected both temporal and embedding models.')
+    if not health.get('ready') or health.get('word_classes') != 208 or health.get('word_engine') != 'gesturesign_208':
+        raise RuntimeError('Expected GestureSign 208.')
     websocket_url = url.replace('https://', 'wss://', 1).replace('http://', 'ws://', 1) + '/v1/stream'
     blank = np.zeros((480, 640, 3), np.uint8)
     ok, encoded = cv2.imencode('.jpg', blank)
@@ -33,7 +31,7 @@ async def verify(url):
         async with connect(websocket_url, additional_headers=headers, open_timeout=30, max_size=4 * 1024**2) as socket:
             await socket.send(json.dumps(dict(mode=mode, vision=False)))
             ready = json.loads(await asyncio.wait_for(socket.recv(), 30))
-            if ready.get('type') != 'ready':
+            if ready.get('type') != 'ready' or ready.get('segment_control') != (mode == 'words'):
                 raise RuntimeError('WebSocket did not initialize: ' + str(ready))
             metadata = json.dumps(dict(sequence=0, timestamp_ms=1, format='jpeg',
                                       width=640, height=480, rotation=0, mirrored=False)).encode()

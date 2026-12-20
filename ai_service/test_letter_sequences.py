@@ -53,7 +53,7 @@ class LetterSequenceTests(unittest.TestCase):
     def test_static_letter_can_repeat_after_a_real_unrecognized_interval(self):
         class Recognizer:
             mode='letters'
-            labels=['ă','a'];dynamic_labels={'ă'};dynamic=np.array([True,False]);word_head=None
+            labels=['ă','a'];dynamic_labels={'ă'};dynamic=np.array([True,False])
             config={};score=np.array([-.5,.9],np.float32)
             def setting(self,key,default):return self.config.get(key,default)
             def predict(self,*args,**kwargs):return self.score.copy(),np.array([False,False])

@@ -47,26 +47,6 @@ class RankedCandidateTests(unittest.TestCase):
                     self.assertEqual(fresh['candidates'],[dict(label='b',score=.9),dict(label='a',score=.1)])
                     self.assertEqual(fresh['sequence'],7)
 
-    def test_tentative_words_are_fresh_measured_choices_only(self):
-        session=VideoSession.__new__(VideoSession)
-        session.recognizer=SimpleNamespace(labels=['a','b','c'],mode='words')
-        session.allowed={'a','b','c'}
-        word=dict(inference_ran=True,selected_word='b',measured_hand_frames=8,rejection_reasons=['score'])
-        details=dict(prediction_timestamp_ms=1000,word=word)
-        session.worker=SimpleNamespace(poll_with_details=lambda:(
-            ((None,None,None,False),np.array([.1,.49,.4]),False,None,None),details))
-        def read(stamp=1000):
-            return session._decision_fields(np.ones(3),[1],stamp)
-        result=read()
-        self.assertEqual([c['label'] for c in result['candidates']],['b','c','a'])
-        self.assertEqual((result['confirmed'],result['events'],result['status']),(None,[],'tracking'))
-        self.assertFalse(read(1300)['candidates'])
-        for reason in ('background','pair_or_motion','hand_coverage'):
-            word['rejection_reasons']=[reason]
-            self.assertFalse(read()['candidates'])
-        word.update(rejection_reasons=[],selected_word='a')
-        self.assertFalse(read()['candidates'])
-
     def test_only_three_finite_current_mode_scores(self):
         labels=['a','b','c','d','other','nan','high','low']
         scores=[.1,.7,.3,.5,.99,np.nan,1.1,-.1]

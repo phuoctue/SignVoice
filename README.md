@@ -85,6 +85,8 @@ Flutter chỉ dùng cho ứng dụng di động. Khi chạy trên Android Emulat
 
 ### Next.js + Backend + AI
 
+[Cài dịch vụ camera](docs/active/SETUP_AI.md) để nhận dạng từ tiếng Việt bằng GestureSign 208 và nhận dạng chữ, số. ASL chạy trong trình duyệt.
+
 Sau khi [cấu hình môi trường local](docs/LOCAL_DEVELOPMENT.md), vào thư mục gốc của repo. Ví dụ từ thư mục cha:
 
 ```powershell

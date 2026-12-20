@@ -5048,7 +5048,7 @@
   "restModeWords": "Words/phrases",
   "restModeLetters": "Letters",
   "restModeDigits": "Digits",
-  "restModeAll": "All",
+  "restModeAll": "Letters and digits",
   "restResultsAndSentence": "Results & Sentence",
   "restRecognizedSign": "Recognized sign",
   "restWaitingResult": "Waiting",

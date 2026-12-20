@@ -20,7 +20,10 @@ try {
     $aiHealth = $null
     if (Get-NetTCPConnection -State Listen -LocalPort 8002 -ErrorAction SilentlyContinue) {
         try { $aiHealth = Invoke-RestMethod 'http://127.0.0.1:8002/health' -TimeoutSec 3 } catch {}
-        if (-not $aiHealth.ready) { throw 'AI port 8002 occupied.' }
+        if (-not $aiHealth.ready -or $aiHealth.word_engine -ne 'gesturesign_208' -or
+            $aiHealth.word_classes -ne 208 -or -not $aiHealth.segment_control) {
+            throw 'Expected GestureSign 208 with segment control on port 8002. Existing process left running.'
+        }
     }
     $node = (Get-Command node).Source
     & $node (Join-Path $backendRoot 'scripts/test-atlas-target.cjs')

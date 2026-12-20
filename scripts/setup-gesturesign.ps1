@@ -8,7 +8,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $wordVenv 'Scripts\python.exe'))) {
   & $Python -m venv $wordVenv
   if ($LASTEXITCODE) { throw 'Khong tao duoc venv GestureSign.' }
 }
-& (Join-Path $wordVenv 'Scripts\python.exe') -m pip install --no-compile -r (Join-Path $projectRoot 'ai_service\gesturesign_runtime\requirements.txt')
+& (Join-Path $wordVenv 'Scripts\python.exe') -m pip install --no-compile -r (Join-Path $projectRoot 'ai_service\gesturesign_runtime\requirements-lock.txt')
 if ($LASTEXITCODE) { throw 'Khong cai duoc runtime GestureSign.' }
 Push-Location $projectRoot
 try {

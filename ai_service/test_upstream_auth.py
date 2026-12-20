@@ -14,8 +14,7 @@ class UpstreamAuthTests(unittest.TestCase):
     def test_preflight_keeps_the_existing_origin_policy(self):
         origin='http://localhost:3000'
         with patch.dict(os.environ,{'AI_UPSTREAM_TOKEN':'a'*64}), \
-                patch('ai_service.engine.Engine') as engine, \
-                patch('ai_service.model_selection.resolve_selection',return_value={'model_dir':'unused'}):
+                patch('ai_service.engine.Engine') as engine:
             engine.return_value.info.return_value={'ready':True}
             with TestClient(app) as client:
                 headers={'Origin':origin,'Access-Control-Request-Method':'POST',
@@ -36,8 +35,7 @@ class UpstreamAuthTests(unittest.TestCase):
     def test_http_and_websocket_require_server_header_and_keep_health_minimal(self):
         token='test_upstream_secret_12345678901234567890'
         with patch.dict(os.environ,{'AI_UPSTREAM_TOKEN':token}), \
-                patch('ai_service.engine.Engine') as engine, \
-                patch('ai_service.model_selection.resolve_selection',return_value={'model_dir':'unused'}):
+                patch('ai_service.engine.Engine') as engine:
             engine.return_value.info.return_value={'ready':True,'private_metadata':'fixture'}
             engine.return_value.session.return_value=SimpleNamespace(
                 worker=SimpleNamespace(on_update=None),close=lambda:None)

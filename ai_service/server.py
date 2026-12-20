@@ -24,9 +24,7 @@ def authorized(token):
 @asynccontextmanager
 async def lifespan(app):
     from .engine import Engine
-    from .model_selection import resolve_selection
-    selection=await asyncio.to_thread(resolve_selection,os.getenv('SIGNVOICE_MODEL_DIR') or None)
-    app.state.engine=await asyncio.to_thread(Engine,selection['model_dir'])
+    app.state.engine=await asyncio.to_thread(Engine)
     app.state.clients=0
     app.state.max_clients=int(os.getenv('AI_MAX_SESSIONS','1'))
     if not 1<=app.state.max_clients<=2:raise ValueError('AI_MAX_SESSIONS must be 1..2')
@@ -93,7 +91,7 @@ async def stream(ws:WebSocket):
         if diagnostic:
             from .diagnostic_replay import identity
             session.worker.enable_diagnostics()
-            if mode=='words' and app.state.engine.info().get('word_engine')=='gesturesign_208':
+            if mode=='words':
                 diagnostic_identity=dict(mode=mode,word_engine='gesturesign_208',
                     model_sha256=app.state.engine.info()['word_model_sha256'],feature_version=2)
             else:diagnostic_identity = identity(app.state.engine, mode)
