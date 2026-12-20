@@ -13,6 +13,21 @@ function pose(scale = 1, x = .5) {
 }
 const move = (scale = 1, x = 0, y = 0) => hand.map(p => ({ x: .48 + (p.x - .48) * scale + x, y: .68 + (p.y - .68) * scale + y, z: 0 }));
 
+test("the first primary wrist or forearm observation is immediate even for a small hand", () => {
+  const primary = pose();
+  primary[13] = { x: .2, y: .68, z: 0, visibility: 1 };
+  primary[15] = { x: .9, y: .68, z: 0, visibility: 1 };
+  primary[14].visibility = primary[16].visibility = 0;
+  for (const points of [move(.2), move(.2, .42)]) {
+    assert.deepEqual(new HandSelection().select([{ points }], [primary], 1, 0).indices, [0]);
+  }
+});
+
+test("the only large plausible hand is immediate without pose; a small hand still waits", () => {
+  assert.deepEqual(new HandSelection().select([{ points: hand }], [], 1, 0).indices, [0]);
+  assert.deepEqual(new HandSelection().select([{ points: move(.2) }], [], 1, 0).indices, []);
+});
+
 test("pose wrist evidence and three consecutive wins stabilize primary identity", () => {
   const primary = pose(.7, .3), other = pose(.7, .8), filter = new HandSelection();
   const current = [{ points: move(.5, -.18) }], challenger = [{ points: move(.5, .32) }];
@@ -45,7 +60,7 @@ test("a confirmed hand stays visible through a pose-relative size dip", () => {
   primary[15] = { ...hand[0], visibility: 1 };
   for (const stamp of [0, 125]) filter.select([{ points: move(.4), side: "left" }], [primary], 1, stamp);
   assert.deepEqual(filter.select([{ points: move(.2), side: "left" }], [primary], 1, 250).indices, [0]);
-  assert.deepEqual(new HandSelection().select([{ points: move(.2), side: "left" }], [primary], 1, 0).indices, []);
+  assert.deepEqual(new HandSelection().select([{ points: move(.2), side: "left" }], [primary], 1, 0).indices, [0]);
 });
 
 test("a matching primary pose wrist keeps extended signing beyond the shoulder radius", () => {
@@ -53,7 +68,7 @@ test("a matching primary pose wrist keeps extended signing beyond the shoulder r
   primary[15] = { x: .05, y: .98, z: 0, visibility: 1 };
   primary[16] = { x: .7, y: .7, z: 0, visibility: 1 };
   const hands = [{ points: move(1, -.43, .3) }];
-  assert.deepEqual(filter.select(hands, [primary], 1, 0).indices, []);
+  assert.deepEqual(filter.select(hands, [primary], 1, 0).indices, [0]);
   assert.deepEqual(filter.select(hands, [primary], 1, 125).indices, [0]);
 });
 
@@ -72,8 +87,8 @@ test("a same-size wrist jump from .22 to .74 cannot inherit confirmation", () =>
 
 test("a small hand moving .21 in 125 ms can confirm its first observation", () => {
   const filter = new HandSelection();
-  filter.select([{ points: move(.4) }], [], 1, 0);
-  assert.deepEqual(filter.select([{ points: move(.4, 0, -.21) }], [], 1, 125).indices, [0]);
+  assert.deepEqual(filter.select([{ points: move(.2) }], [], 1, 0).indices, []);
+  assert.deepEqual(filter.select([{ points: move(.2, 0, -.21) }], [], 1, 125).indices, [0]);
 });
 
 test("a foreshortened fingertip retains a nondegenerate palm", () => {
@@ -87,7 +102,7 @@ test("primary signer wins over a smaller corner person independent of SDK orderi
   assert.equal(primaryPose([background, primary], 4 / 3), primary);
   const filter = new HandSelection();
   const hands = [{ points: move(.15, -.39, -.3), score: .99 }, { points: hand, score: .95 }];
-  assert.deepEqual(filter.select(hands, [background, primary], 4 / 3, 0).indices, []);
+  assert.deepEqual(filter.select(hands, [background, primary], 4 / 3, 0).indices, [1]);
   assert.deepEqual(filter.select(hands, [background, primary], 4 / 3, 33).indices, [1]);
 });
 
@@ -128,7 +143,7 @@ test("two hands survive motion, reordering and brief occlusion without replaying
 });
 
 test("new tracks need consecutive observations; isolated jumps and stale sessions stay empty", () => {
-  const filter = new HandSelection(), current = [{ points: move(.5) }];
+  const filter = new HandSelection(), current = [{ points: move(.2) }];
   filter.select(current, [], 1, 0);
   filter.select([], [], 1, 33);
   assert.deepEqual(filter.select(current, [], 1, 66).indices, []);

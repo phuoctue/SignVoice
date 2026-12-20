@@ -46,6 +46,13 @@ def samples(path):
         capture.release()
 
 
+def frame_metrics(frames, stamps):
+    counts = np.isfinite(np.asarray(frames)[:, [468, 522], 0]).sum(axis=1)
+    seen = np.flatnonzero(counts)
+    return dict(onset_ms=float(stamps[seen[0]]) if len(seen) else None,
+                hands=int(counts.sum()), two_hand_frames=int((counts == 2).sum()))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--toolkit', required=True, type=Path)
@@ -54,6 +61,7 @@ def main():
     parser.add_argument('--confidence', type=float, default=.5)
     parser.add_argument('--tasks', action='store_true', help='Measure the browser Tasks models through their Python API')
     parser.add_argument('--cache', type=Path, help='Cache public detector landmarks for deterministic calibration')
+    parser.add_argument('--compare-cache', type=Path, help='Paired baseline cache from the same public clips and detector options')
     parser.add_argument('--hands', type=int, choices=(2, 4), default=4)
     parser.add_argument('--indices', type=int, nargs='+', help='Focused calibration using public sample indices')
     args = parser.parse_args()
@@ -129,7 +137,7 @@ def main():
                 frame[start:start + count] = [[p.x, p.y, p.z] for p in part.landmark[:count]]
         return frame
     totals = dict(clips=0, top1=0, top3=0, composite_top1=0, composite_top3=0,
-                  clean_frames=0, clean_hands=0, clean_two_hand_frames=0, composite_frames=0, wrong_person_hands=0,
+                  clean_frames=0, clean_hands=0, clean_two_hand_frames=0, composite_frames=0, composite_two_hand_frames=0, wrong_person_hands=0,
                   clutter_frames=0, false_hands=0)
     references = {}
     reference_model = None
@@ -247,6 +255,14 @@ def main():
             totals[key + 'top1'] += int(bool(top) and top[0]['label'] == row['word'])
             totals[key + 'top3'] += int(any(c['label'] == row['word'] for c in top))
             row[key + 'top'] = [c['label'] for c in top]
+            row[key + 'tracking'] = frame_metrics(frames, stamps)
+            if composite:
+                totals['composite_two_hand_frames'] += row[key + 'tracking']['two_hand_frames']
+            if args.compare_cache:
+                baseline = np.load(args.compare_cache / f'{i}-{int(composite)}.npz')
+                if not np.array_equal(stamps, baseline['stamps']) or str(baseline['word']) != row['word']:
+                    raise ValueError('Baseline cache does not match clip/timestamps')
+                row[key + 'baseline_tracking'] = frame_metrics(baseline['frames'], baseline['stamps'])
             row[key + 'wrong_person_hands'] = int(wrong)
             if args.cache:
                 args.cache.mkdir(parents=True, exist_ok=True)

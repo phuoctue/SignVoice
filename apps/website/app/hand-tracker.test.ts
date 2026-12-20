@@ -55,7 +55,7 @@ for (const [featureSet, mismatch] of [["hands_pose", false], ["hands_pose_lips",
   assert.equal(tracker.delegate, delegate);
   const image = { width: 640, height: 480 } as ImageBitmap;
   const frame = (stamp: number) => tracker.detect(image, stamp).frame as unknown as { hands: unknown[]; face?: unknown[]; pose?: { x: number }[] };
-  assert.equal(frame(0).hands.length, 0);
+  assert.equal(frame(0).hands.length, mismatch ? 0 : 1);
   assert.equal(frame(125).hands.length, mismatch ? 0 : 1);
   if (mismatch) assert.equal(frame(250).face, null);
   if (featureSet === "hands_pose_lips" && !mismatch) {

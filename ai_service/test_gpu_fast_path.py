@@ -44,10 +44,10 @@ class GpuFastPathTests(unittest.TestCase):
                         packet=meta(250)
                         packet['hand_history']=[dict(timestamp_ms=t,landmarks=[points.tolist()],handedness=['Left']) for t in (0,125)]
                         v.process(packet,np.zeros((24,32,3),np.uint8))
-                        self.assertEqual(seen,[0,1,1] if points is HAND else [0,0,0])
+                        self.assertEqual(seen,[1,1,1] if points is HAND else [0,0,0])
                     else:
                         run=lambda stamp: v.process(meta(stamp),np.zeros((24,32,3),np.uint8)) if path=='process' else v.observe(meta(stamp))
-                        self.assertEqual(run(0)['hands'],0)
+                        self.assertEqual(run(0)['hands'],int(points is HAND))
                         self.assertEqual(run(125)['hands'],int(points is HAND))
                         if path=='observe':
                             self.assertEqual(v.process(meta(100),np.zeros((24,32,3),np.uint8))['hands'],0)

@@ -13,6 +13,21 @@ function wristDistance(body: Landmark[], wrist: number[], aspect: number) {
       ? [Math.hypot(body[i].x * aspect - wrist[0], body[i].y - wrist[1])] : []));
 }
 
+function forearmDistance(body: Landmark[], wrist: number[], aspect: number) {
+  const distances = [wristDistance(body, wrist, aspect)];
+  for (const [elbow, hand] of [[13, 15], [14, 16]]) {
+    if (![elbow, hand].every(i => body[i] && (body[i].visibility ?? 1) > .4 && Number.isFinite(body[i].x + body[i].y))) continue;
+    const a = [body[elbow].x * aspect, body[elbow].y], b = [body[hand].x * aspect, body[hand].y];
+    const delta = b.map((v, i) => v - a[i]);
+    const length = delta[0] ** 2 + delta[1] ** 2;
+    if (length > 0) {
+      const t = Math.max(0, Math.min(1, ((wrist[0] - a[0]) * delta[0] + (wrist[1] - a[1]) * delta[1]) / length));
+      distances.push(Math.hypot(wrist[0] - a[0] - t * delta[0], wrist[1] - a[1] - t * delta[1]));
+    }
+  }
+  return Math.min(...distances);
+}
+
 function poseScore(pose: Landmark[], aspect: number, candidates: Observation[] = []) {
     if (![11, 12].every(i => pose[i] && (pose[i].visibility ?? 1) > .4 && Number.isFinite(pose[i].x + pose[i].y))) return 0;
     const a = xyz(pose[11], aspect), b = xyz(pose[12], aspect);
@@ -92,13 +107,14 @@ export class HandSelection {
     let candidates = hands.map((hand, index) => ({ index, size: handSize(hand.points, aspect), wrist: hand.points[0] && xyz(hand.points[0], aspect), score: hand.score, side: hand.side }));
     candidates = candidates.filter(c => c.size > 0 && (c.score === undefined || (Number.isFinite(c.score) && c.score >= .6)));
     const pose = this.selectPose(poses, candidates, aspect, stamp);
+    let width = 0;
     if (!pose && this.challenger) candidates = [];
     if (pose) {
       const shoulders = [xyz(pose[11], aspect), xyz(pose[12], aspect)];
-      const width = Math.hypot(shoulders[0][0] - shoulders[1][0], shoulders[0][1] - shoulders[1][1]);
-      const distanceToWrist = (body: Landmark[], wrist: number[]) => wristDistance(body, wrist, aspect);
+      width = Math.hypot(shoulders[0][0] - shoulders[1][0], shoulders[0][1] - shoulders[1][1]);
+      const distanceToWrist = (body: Landmark[], wrist: number[]) => forearmDistance(body, wrist, aspect);
       // A measured pose wrist can reach beyond the shoulder-only fallback.
-      candidates = candidates.filter(c => (c.size >= .22 * width || (distanceToWrist(pose, c.wrist) <= .35 * width && this.tracks.some(t => continues(c, t)))) && (distanceToWrist(pose, c.wrist) <= .35 * width || shoulders.some(p => Math.hypot(c.wrist[0] - p[0], c.wrist[1] - p[1]) <= 1.6 * width)));
+      candidates = candidates.filter(c => (c.size >= .22 * width || distanceToWrist(pose, c.wrist) <= .35 * width) && (distanceToWrist(pose, c.wrist) <= .35 * width || shoulders.some(p => Math.hypot(c.wrist[0] - p[0], c.wrist[1] - p[1]) <= 1.6 * width)));
       candidates = candidates.filter(c => distanceToWrist(pose, c.wrist) === Infinity || distanceToWrist(pose, c.wrist) <= Math.max(.8 * width, 1.5 * c.size));
       candidates = candidates.filter(c => !poses.some(other => other !== pose && distanceToWrist(other, c.wrist) < .65 * distanceToWrist(pose, c.wrist) && distanceToWrist(other, c.wrist) < .3 * width));
     } else {
@@ -117,7 +133,11 @@ export class HandSelection {
         .sort((a, b) => distance(c.wrist.slice(0, 2), a.wrist.slice(0, 2)) - distance(c.wrist.slice(0, 2), b.wrist.slice(0, 2)));
       const old = matches[0];
       if (old) available.splice(available.indexOf(old), 1);
-      const hits = old ? (old.hits >= 2 || old.frame === this.frame - 1 ? old.hits + 1 : 1) : 1;
+      const onPose = pose && forearmDistance(pose, c.wrist, aspect) <= .35 * width;
+      // Clear primary evidence should not wait for a second detector observation.
+      const dominant = c.size >= .55 * candidates[0].size && c.size >= (pose ? .4 * width : .08 * Math.min(aspect, 1));
+      const immediate = onPose || (dominant && ((old && old.hits >= 2) || !this.tracks.length));
+      const hits = Math.max(immediate ? 2 : 1, old ? (old.hits >= 2 || old.frame === this.frame - 1 ? old.hits + 1 : 1) : 1);
       current.push({ wrist: c.wrist, size: c.size, seen: stamp, hits, frame: this.frame, side: c.side });
       if (hits >= 2) indices.push(c.index);
     }

@@ -23,6 +23,23 @@ def wrist_distance(body, wrist, aspect):
     return float(np.linalg.norm(wrists[valid, :2] * [aspect, 1] - wrist, axis=1).min()) if valid.any() else float('inf')
 
 
+def forearm_distance(body, wrist, aspect):
+    p = np.asarray(body, float)
+    distances = [wrist_distance(body, wrist, aspect)]
+    if len(p) < 17:
+        return distances[0]
+    for elbow, hand in ((13, 15), (14, 16)):
+        arm = p[[elbow, hand]]
+        if not np.isfinite(arm[:, :2]).all() or (p.shape[1] > 3 and not np.all(arm[:, 3] > .4)):
+            continue
+        a, b = arm[:, :2] * [aspect, 1]
+        length = np.dot(b - a, b - a)
+        if length > 0:
+            nearest = a + np.clip(np.dot(wrist - a, b - a) / length, 0, 1) * (b - a)
+            distances.append(float(np.linalg.norm(wrist - nearest)))
+    return min(distances)
+
+
 def pose_score(pose, aspect, candidates=()):
     p = np.asarray(pose, float)
     if p.ndim != 2 or len(p) < 13 or not np.isfinite(p[[11, 12], :2]).all():
@@ -134,10 +151,10 @@ class HandSelection:
             shoulders = np.asarray(pose, float)[[11, 12], :2] * [aspect, 1]
             width = np.linalg.norm(shoulders[0] - shoulders[1])
             def distance(body, wrist):
-                return wrist_distance(body, wrist, aspect)
+                return forearm_distance(body, wrist, aspect)
             # A measured pose wrist can reach beyond the shoulder-only fallback.
-            candidates = [c for c in candidates if (c[1] >= .22 * width or (
-                distance(pose, c[2]) <= .35 * width and any(continues(c, t) for t in self.tracks))) and (
+            candidates = [c for c in candidates if (c[1] >= .22 * width or
+                distance(pose, c[2]) <= .35 * width) and (
                 distance(pose, c[2]) <= .35 * width or
                 np.min(np.linalg.norm(shoulders - c[2], axis=1)) <= 1.6 * width)]
             candidates = [c for c in candidates if distance(pose, c[2]) == float('inf') or distance(pose, c[2]) <= max(.8 * width, 1.5 * c[1])]
@@ -150,7 +167,7 @@ class HandSelection:
         # Legacy Holistic exposes one pose; a multi-face pass prevents its ROI
         # from silently following a smaller person behind the nearest signer.
         # A face-only detection cannot override hands measured at this pose's wrists.
-        if subject is not None and pose is not None and not any(wrist_distance(pose, c[2], aspect) <= .35 * width for c in candidates):
+        if subject is not None and pose is not None and not any(forearm_distance(pose, c[2], aspect) <= .35 * width for c in candidates):
             if np.isfinite(np.asarray(pose)[0, :2]).all():
                 nose = np.asarray(pose)[0, :2] * [aspect, 1]
                 if np.linalg.norm(nose - subject[:2]) > max(.12, 1.5 * subject[2]):
@@ -167,13 +184,19 @@ class HandSelection:
                        abs(wrist[0] - t['wrist'][0]) <= .45 * aspect and
                        np.linalg.norm(wrist - t['wrist']) <= min(.45, max(.3, 2.5 * max(size, t['size'])))]
             old = min(matches, key=lambda t: np.linalg.norm(wrist - t['wrist'])) if matches else None
-            hits = 1
+            on_pose = pose is not None and forearm_distance(pose, wrist, aspect) <= .35 * width
+            # Clear primary evidence should not wait for a second detector observation.
+            dominant = size >= .55 * candidates[0][1] and size >= (.4 * width if pose is not None else .08 * min(aspect, 1.))
+            immediate = on_pose or (dominant and ((old is not None and old['hits'] >= 2) or not self.tracks))
+            hits = 2 if immediate else 1
             if old is not None:
                 available = [t for t in available if t is not old]
                 if old['hits'] >= 2 or old['frame'] == self.frame - 1:
                     hits = old['hits'] + 1
                 if hits == 2:
                     self.confirmed_previous.append(old['index'])
+            if immediate:
+                hits = max(2, hits)
             current.append(dict(wrist=wrist, size=size, seen=stamp, hits=hits, frame=self.frame, index=i, side=side))
             if hits >= 2:
                 indices.append(i)

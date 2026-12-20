@@ -25,6 +25,20 @@ def pose(scale=1., x=.5):
 
 
 class HandSelectionTests(unittest.TestCase):
+    def test_first_primary_wrist_or_forearm_frame_never_waits_for_confirmation(self):
+        primary = pose()
+        primary[13] = [.2, .68, 0, 1]
+        primary[15] = [.9, .68, 0, 1]
+        primary[14:17:2, 3] = 0
+        for hand in (moved(.2), moved(.2, .42)):
+            selection = HandSelection()
+            self.assertEqual(selection.select([hand], [primary], stamp=0)[0], [0])
+            self.assertEqual(selection.confirmed_previous, [])
+
+    def test_only_large_plausible_hand_is_immediate_without_pose(self):
+        self.assertEqual(HandSelection().select([HAND])[0], [0])
+        self.assertEqual(HandSelection().select([moved(.2)])[0], [])
+
     def test_corner_face_cannot_override_pose_wrist_evidence(self):
         primary = pose(x=.51)
         hands = [moved(.5), moved(.5, .2)]
@@ -34,7 +48,7 @@ class HandSelectionTests(unittest.TestCase):
             subject = np.array([.18, .2, .16]) if i < 3 or 13 <= i <= 16 else np.array([.51, .35, .2])
             indices, chosen = selection.select(hands, [primary], stamp=i * 125, subject=subject)
             self.assertIs(chosen, primary)
-            self.assertEqual(len(indices), 0 if i == 0 else 2)
+            self.assertEqual(len(indices), 2)
 
     def test_primary_pose_requires_three_consecutive_challenger_wins(self):
         primary, other = pose(.7, .3), pose(.7, .8)
@@ -93,7 +107,7 @@ class HandSelectionTests(unittest.TestCase):
         for stamp in (0, 125):
             selection.select([moved(.4)], [primary], stamp=stamp, sides=['left'])
         self.assertEqual(selection.select([moved(.2)], [primary], stamp=250, sides=['left'])[0], [0])
-        self.assertEqual(HandSelection().select([moved(.2)], [primary], sides=['left'])[0], [])
+        self.assertEqual(HandSelection().select([moved(.2)], [primary], sides=['left'])[0], [0])
 
     def test_evaluator_counts_background_hands_across_the_entire_composite(self):
         from .evaluate_hand_selection import wrong_person_hands
@@ -110,7 +124,7 @@ class HandSelectionTests(unittest.TestCase):
         primary[16] = [.7, .7, 0, 1]
         selection = HandSelection()
         hands = [moved(1, -.43, .3)]
-        self.assertEqual(selection.select(hands, [primary], stamp=0)[0], [])
+        self.assertEqual(selection.select(hands, [primary], stamp=0)[0], [0])
         self.assertEqual(selection.select(hands, [primary], stamp=125)[0], [0])
 
     def test_large_same_size_wrist_jump_must_reconfirm(self):
@@ -127,8 +141,8 @@ class HandSelectionTests(unittest.TestCase):
 
     def test_fast_small_hand_confirms_without_losing_its_first_frame(self):
         selection = HandSelection()
-        selection.select([moved(.4)], stamp=0)
-        self.assertEqual(selection.select([moved(.4, y=-.21)], stamp=125)[0], [0])
+        selection.select([moved(.2)], stamp=0)
+        self.assertEqual(selection.select([moved(.2, y=-.21)], stamp=125)[0], [0])
         self.assertEqual(selection.confirmed_previous, [0])
 
     def test_foreshortened_fingertip_keeps_a_nondegenerate_palm(self):
@@ -161,7 +175,7 @@ class HandSelectionTests(unittest.TestCase):
                         result = stream.process(dict(timestamp_ms=i * 125, sequence=i, width=640, height=480),
                             np.zeros((480, 640, 3), np.uint8) if source == 'j' else None,
                             raw if source == 'x' else None)
-                        self.assertEqual(result['hands'], int(i > 0))
+                        self.assertEqual(result['hands'], 1)
                     self.assertEqual(list(stream.timestamps), list(range(0, 1000, 125)))
                     self.assertTrue(np.isfinite(stream.frames[0][468:489]).all())
                     self.assertAlmostEqual(stream.aspect, 4 / 3)
@@ -176,7 +190,7 @@ class HandSelectionTests(unittest.TestCase):
         detector.face_model.process.return_value.detections = []
         detector.model = Mock()
         detector.model.process.return_value = SimpleNamespace(face_landmarks=None, pose_landmarks=None,
-            left_hand_landmarks=SimpleNamespace(landmark=[SimpleNamespace(x=x, y=y, z=z) for x, y, z in HAND]), right_hand_landmarks=None)
+            left_hand_landmarks=SimpleNamespace(landmark=[SimpleNamespace(x=x, y=y, z=z) for x, y, z in moved(.2)]), right_hand_landmarks=None)
         with patch('ai_service.gesturesign_stream.HolisticDetector', return_value=detector), patch('ai_service.gesturesign_stream.WordRecognizer') as model:
             model.return_value.recognize.return_value = dict(candidates=[dict(label='test', score=.9)])
             stream = WordStream('unused')
@@ -218,7 +232,7 @@ class HandSelectionTests(unittest.TestCase):
         detector.face_model.process.return_value.detections = []
         detector.model = Mock()
         detector.model.process.return_value = SimpleNamespace(face_landmarks=None, pose_landmarks=None,
-            left_hand_landmarks=SimpleNamespace(landmark=[SimpleNamespace(x=x, y=y, z=z) for x, y, z in HAND]), right_hand_landmarks=None)
+            left_hand_landmarks=SimpleNamespace(landmark=[SimpleNamespace(x=x, y=y, z=z) for x, y, z in moved(.2)]), right_hand_landmarks=None)
         detector.reset()
         image = np.zeros((480, 640, 3), np.uint8)
         self.assertFalse(np.isfinite(detector.detect(image, 0)[468:489]).any())
@@ -244,7 +258,7 @@ class HandSelectionTests(unittest.TestCase):
         self.assertIs(primary_pose([background, primary], 4 / 3), primary)
         selection = HandSelection()
         hands = [moved(.15, -.39, -.3), HAND]
-        self.assertEqual(selection.select(hands, [background, primary], 4 / 3, 0)[0], [])
+        self.assertEqual(selection.select(hands, [background, primary], 4 / 3, 0)[0], [1])
         self.assertEqual(selection.select(hands, [background, primary], 4 / 3, 33)[0], [1])
 
     def test_geometry_and_handedness(self):
@@ -268,7 +282,7 @@ class HandSelectionTests(unittest.TestCase):
 
     def test_consecutive_confirmation_jump_and_reset(self):
         selection = HandSelection()
-        hands = [moved(.5)]
+        hands = [moved(.2)]
         selection.select(hands, stamp=0)
         selection.select([], stamp=33)
         self.assertEqual(selection.select(hands, stamp=66)[0], [])
@@ -284,7 +298,7 @@ class HandSelectionTests(unittest.TestCase):
         hands = [HAND, moved(.7, .25), moved(.3, -.4, -.4)]
         result = SimpleNamespace(hand_landmarks=[[SimpleNamespace(x=x, y=y, z=z) for x, y, z in h] for h in hands],
             handedness=[[SimpleNamespace(score=.95)] for _ in hands], hand_world_landmarks=hands)
-        self.assertEqual(len(selection.result(result, 640, 640, 0).hand_landmarks), 0)
+        self.assertEqual(len(selection.result(result, 640, 640, 0).hand_landmarks), 2)
         filtered = selection.result(result, 640, 640, 33)
         self.assertEqual(len(filtered.hand_landmarks), 2)
         self.assertEqual(len(filtered.handedness), 2)
