@@ -26,10 +26,11 @@ export function handSize(points: Landmark[], aspect: number): number {
   if (palm < .008 || width < .08 * palm || width > 3 * palm) return 0;
   const a = p[5].map((v, i) => v - p[0][i]), b = p[17].map((v, i) => v - p[0][i]);
   if (Math.hypot(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]) < .015 * palm * palm) return 0;
+  // Partly occluded fingertips can have short measured end bones.
   for (const path of [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]]) {
     const bones = path.slice(1).map((id, i) => distance(p[id], p[path[i]]));
     const length = bones.reduce((sum, v) => sum + v, 0);
-    if (length < .15 * palm || length > 5 * palm || Math.min(...bones) < .015 * palm || Math.max(...bones) > 12 * Math.min(...bones)) return 0;
+    if (length < .15 * palm || length > 5 * palm || Math.min(...bones) < .015 * palm || Math.max(...bones) > 30 * Math.min(...bones)) return 0;
   }
   if ([5, 17].some(i => distance(p[0], p[i]) > 2.5 * palm)) return 0;
   return Math.max(...p.map(point => distance(point, p[0])));
@@ -52,11 +53,11 @@ export class HandSelection {
     if (pose) {
       const shoulders = [xyz(pose[11], aspect), xyz(pose[12], aspect)];
       const width = Math.hypot(shoulders[0][0] - shoulders[1][0], shoulders[0][1] - shoulders[1][1]);
-      // Reach is rooted in the shoulders, so another person's elbow cannot enlarge it.
-      candidates = candidates.filter(c => c.size >= .22 * width && shoulders.some(p => Math.hypot(c.wrist[0] - p[0], c.wrist[1] - p[1]) <= 1.6 * width));
       const wristDistance = (body: Landmark[], wrist: number[]) => Math.min(...[15, 16].flatMap(i =>
         body[i] && (body[i].visibility ?? 1) > .1 && Number.isFinite(body[i].x + body[i].y)
           ? [Math.hypot(body[i].x * aspect - wrist[0], body[i].y - wrist[1])] : []));
+      // A measured pose wrist can reach beyond the shoulder-only fallback.
+      candidates = candidates.filter(c => c.size >= .22 * width && (wristDistance(pose, c.wrist) <= .35 * width || shoulders.some(p => Math.hypot(c.wrist[0] - p[0], c.wrist[1] - p[1]) <= 1.6 * width)));
       candidates = candidates.filter(c => wristDistance(pose, c.wrist) === Infinity || wristDistance(pose, c.wrist) <= Math.max(.8 * width, 1.5 * c.size));
       candidates = candidates.filter(c => !poses.some(other => other !== pose && wristDistance(other, c.wrist) < .65 * wristDistance(pose, c.wrist) && wristDistance(other, c.wrist) < .3 * width));
     } else {
@@ -68,7 +69,7 @@ export class HandSelection {
     const available = this.tracks.filter(t => stamp - t.seen <= 350);
     const current: Track[] = [], indices: number[] = [];
     for (const c of candidates) {
-      const matches = available.filter(t => c.size / t.size >= .55 && c.size / t.size <= 1.8 && distance(c.wrist.slice(0, 2), t.wrist.slice(0, 2)) <= Math.max(.12, 2.5 * Math.max(c.size, t.size)))
+      const matches = available.filter(t => c.size / t.size >= .55 && c.size / t.size <= 1.8 && Math.abs(c.wrist[0] - t.wrist[0]) <= .45 * aspect && distance(c.wrist.slice(0, 2), t.wrist.slice(0, 2)) <= Math.min(.45, Math.max(.3, 2.5 * Math.max(c.size, t.size))))
         .sort((a, b) => distance(c.wrist.slice(0, 2), a.wrist.slice(0, 2)) - distance(c.wrist.slice(0, 2), b.wrist.slice(0, 2)));
       const old = matches[0];
       if (old) available.splice(available.indexOf(old), 1);

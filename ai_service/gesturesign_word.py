@@ -96,6 +96,7 @@ class HolisticDetector:
         self.face_model = None
         self.pending = None
         self.confirmed_frame = None
+        self.subject = None
 
     def reset(self):
         self.model.reset()
@@ -103,6 +104,7 @@ class HolisticDetector:
         self.stamp = 0
         self.pending = None
         self.confirmed_frame = None
+        self.subject = None
 
     def detect(self, bgr, timestamp_ms=None):
         import cv2
@@ -117,16 +119,23 @@ class HolisticDetector:
                                    (result.pose_landmarks, 489, 33), (result.right_hand_landmarks, 522, 21)]:
             if part is not None:
                 frame[start:start + count] = [[point.x, point.y, point.z] for point in part.landmark[:count]]
+        poses = []
+        if result.pose_landmarks is not None:
+            poses = [[[p.x, p.y, p.z, p.visibility] for p in result.pose_landmarks.landmark]]
+        self.subject = subject
+        stamp = time.monotonic() * 1000 if timestamp_ms is None else timestamp_ms
+        return self.select_frame(frame, bgr.shape[1] / bgr.shape[0], stamp, poses, subject)
+
+    def select_frame(self, frame, aspect, stamp, poses=(), subject=None):
+        """JPEG and client XYZ share tracks and the buffered first observation."""
+        frame = frame.copy()
         hands, slots = [], []
         for start in (468, 522):
             if np.isfinite(frame[start:start + 21]).all():
                 hands.append(frame[start:start + 21])
                 slots.append(start)
-        poses = []
-        if result.pose_landmarks is not None:
-            poses = [[[p.x, p.y, p.z, p.visibility] for p in result.pose_landmarks.landmark]]
-        self.stamp = time.monotonic() * 1000 if timestamp_ms is None else timestamp_ms
-        indices, _ = self.selection.select(hands, poses, bgr.shape[1] / bgr.shape[0], self.stamp, subject=subject)
+        self.stamp = stamp
+        indices, _ = self.selection.select(hands, poses, aspect, stamp, subject=subject)
         self.confirmed_frame = None
         if self.pending is not None and self.selection.confirmed_previous:
             previous, previous_slots, previous_stamp = self.pending

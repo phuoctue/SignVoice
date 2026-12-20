@@ -43,9 +43,10 @@ def hand_size(points, aspect):
         return 0.
     if np.linalg.norm(np.cross(p[5] - p[0], p[17] - p[0])) < .015 * palm * palm:
         return 0.
+    # Partly occluded fingertips can have short measured end bones.
     for path in ([1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]):
         bones = np.linalg.norm(np.diff(p[path], axis=0), axis=1)
-        if bones.sum() < .15 * palm or bones.sum() > 5 * palm or bones.min() < .015 * palm or bones.max() > 12 * bones.min():
+        if bones.sum() < .15 * palm or bones.sum() > 5 * palm or bones.min() < .015 * palm or bones.max() > 30 * bones.min():
             return 0.
     if np.any(np.linalg.norm(p[[5, 17]] - p[0], axis=1) > 2.5 * palm):
         return 0.
@@ -82,7 +83,6 @@ class HandSelection:
         if pose is not None:
             shoulders = np.asarray(pose, float)[[11, 12], :2] * [aspect, 1]
             width = np.linalg.norm(shoulders[0] - shoulders[1])
-            candidates = [c for c in candidates if c[1] >= .22 * width and np.min(np.linalg.norm(shoulders - c[2], axis=1)) <= 1.6 * width]
             def wrist_distance(body, wrist):
                 p = np.asarray(body, float)
                 if len(p) < 17:
@@ -92,6 +92,10 @@ class HandSelection:
                 if p.shape[1] > 3:
                     valid &= wrists[:, 3] > .1
                 return float(np.linalg.norm(wrists[valid, :2] * [aspect, 1] - wrist, axis=1).min()) if valid.any() else float('inf')
+            # A measured pose wrist can reach beyond the shoulder-only fallback.
+            candidates = [c for c in candidates if c[1] >= .22 * width and (
+                wrist_distance(pose, c[2]) <= .35 * width or
+                np.min(np.linalg.norm(shoulders - c[2], axis=1)) <= 1.6 * width)]
             candidates = [c for c in candidates if wrist_distance(pose, c[2]) == float('inf') or wrist_distance(pose, c[2]) <= max(.8 * width, 1.5 * c[1])]
             candidates = [c for c in candidates if not any(other is not pose and wrist_distance(other, c[2]) < .65 * wrist_distance(pose, c[2]) and wrist_distance(other, c[2]) < .3 * width for other in poses)]
         else:
@@ -111,7 +115,9 @@ class HandSelection:
         available = [t for t in self.tracks if stamp - t['seen'] <= 350]
         current, indices = [], []
         for i, size, wrist in candidates[:2]:
-            matches = [t for t in available if .55 <= size / t['size'] <= 1.8 and np.linalg.norm(wrist - t['wrist']) <= max(.12, 2.5 * max(size, t['size']))]
+            matches = [t for t in available if .55 <= size / t['size'] <= 1.8 and
+                       abs(wrist[0] - t['wrist'][0]) <= .45 * aspect and
+                       np.linalg.norm(wrist - t['wrist']) <= min(.45, max(.3, 2.5 * max(size, t['size'])))]
             old = min(matches, key=lambda t: np.linalg.norm(wrist - t['wrist'])) if matches else None
             hits = 1
             if old is not None:

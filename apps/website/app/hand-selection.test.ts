@@ -13,6 +13,40 @@ function pose(scale = 1, x = .5) {
 }
 const move = (scale = 1, x = 0, y = 0) => hand.map(p => ({ x: .48 + (p.x - .48) * scale + x, y: .68 + (p.y - .68) * scale + y, z: 0 }));
 
+test("a matching primary pose wrist keeps extended signing beyond the shoulder radius", () => {
+  const primary = pose(), filter = new HandSelection();
+  primary[15] = { x: .05, y: .98, z: 0, visibility: 1 };
+  primary[16] = { x: .7, y: .7, z: 0, visibility: 1 };
+  const hands = [{ points: move(1, -.43, .3) }];
+  assert.deepEqual(filter.select(hands, [primary], 1, 0).indices, []);
+  assert.deepEqual(filter.select(hands, [primary], 1, 125).indices, [0]);
+});
+
+test("a same-size wrist jump from .22 to .74 cannot inherit confirmation", () => {
+  const current = [{ points: move(1, -.26) }], intruder = [{ points: move(1, .26) }];
+  for (const aspect of [.75, 1, 16 / 9]) {
+    const filter = new HandSelection();
+    filter.select(current, [], aspect, 0);
+    assert.deepEqual(filter.select(current, [], aspect, 125).indices, [0]);
+    assert.deepEqual(filter.select(intruder, [], aspect, 250).indices, []);
+    assert.deepEqual(filter.select(current, [], aspect, 375).indices, [0]);
+    assert.deepEqual(filter.select(intruder, [], aspect, 500).indices, []);
+    assert.deepEqual(filter.select(intruder, [], aspect, 625).indices, [0]);
+  }
+});
+
+test("a small hand moving .21 in 125 ms can confirm its first observation", () => {
+  const filter = new HandSelection();
+  filter.select([{ points: move(.4) }], [], 1, 0);
+  assert.deepEqual(filter.select([{ points: move(.4, 0, -.21) }], [], 1, 125).indices, [0]);
+});
+
+test("a foreshortened fingertip retains a nondegenerate palm", () => {
+  const partial = hand.map(p => ({ ...p }));
+  partial[8] = { x: partial[7].x + .04 * (partial[6].x - partial[5].x), y: partial[7].y + .04 * (partial[6].y - partial[5].y), z: 0 };
+  assert.ok(handSize(partial, 1) > 0);
+});
+
 test("primary signer wins over a smaller corner person independent of SDK ordering", () => {
   const primary = pose(), background = pose(.45, .1);
   assert.equal(primaryPose([background, primary], 4 / 3), primary);

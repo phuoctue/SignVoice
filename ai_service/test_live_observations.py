@@ -62,7 +62,7 @@ class LiveObservationTests(unittest.TestCase):
         v.tracker=object();v.engine.runtime.features_from_result=features
         self.assertEqual(v.observe(read_live_observation(self.message(),'hash'))['landmark_source'],'live_xyz')
         self.assertEqual(v.worker.submit.call_count,1)
-        with patch('ai_service.engine.browser_hand_result',return_value=SimpleNamespace(hand_landmarks=[])):
+        with patch('ai_service.engine.browser_hand_result',return_value=SimpleNamespace(hand_landmarks=[],handedness=[],hand_world_landmarks=[])):
             v.process(dict(sequence=0,timestamp_ms=1000),np.zeros((24,32,3),np.uint8))
         self.assertEqual(v.worker.submit.call_count,1)
         self.assertEqual(v.last_frame[2],2000)

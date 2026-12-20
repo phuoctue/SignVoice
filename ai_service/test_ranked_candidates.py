@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import numpy as np
 from ai_service.engine import VideoSession, ranked_candidates
+from ai_service.hand_selection import HandSelection
 
 
 class RankedCandidateTests(unittest.TestCase):
@@ -21,6 +22,7 @@ class RankedCandidateTests(unittest.TestCase):
                 session.last_frame=(np.ones(3),[],1000,time.monotonic())
                 session.publication=0;session.mode='letters';session.context_aspect=None;session.tracker=None
                 session.last_observation_timestamp=-1
+                session.client_selection=HandSelection()
                 session.trace=SimpleNamespace(add=lambda *a:None,update_result=lambda *a:None)
                 session.engine=SimpleNamespace(runtime=SimpleNamespace(
                     foreground_hand_result=lambda found,*a:found,
@@ -30,7 +32,7 @@ class RankedCandidateTests(unittest.TestCase):
                     stamp=session.last_observation_timestamp+1
                     details.update(prediction_timestamp_ms=stamp,observation_timestamp_ms=stamp)
                     return session.observe(dict(timestamp_ms=stamp,width=32,height=24))
-                with patch('ai_service.engine.browser_hand_result',return_value=object()):
+                with patch('ai_service.engine.browser_hand_result',return_value=SimpleNamespace(hand_landmarks=[],handedness=[],hand_world_landmarks=[])):
                     first=result()
                     self.assertEqual(first['confirmed'],'a')
                     self.assertEqual(first['candidates'],[dict(label='a',score=.8),dict(label='b',score=.2)])

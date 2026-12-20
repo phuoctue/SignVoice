@@ -9,6 +9,22 @@ import numpy as np
 from .gesturesign_word import HolisticDetector, WordRecognizer, normalize_label
 
 
+def wrong_person_hands(frame, primary_wrists=(), secondary_wrists=(), aspect=1.):
+    """Use the complete pasted tile and nearest source wrists over the whole frame."""
+    def nearest(points, wrist):
+        p = np.asarray(points).reshape(-1, 2)
+        return float(np.linalg.norm((p - wrist) * [aspect, 1], axis=1).min()) if len(p) else float('inf')
+    wrong = 0
+    for start in (468, 522):
+        wrist = frame[start, :2]
+        if not np.isfinite(wrist).all():
+            continue
+        primary, secondary = nearest(primary_wrists, wrist), nearest(secondary_wrists, wrist)
+        wrong += int((0 <= wrist[0] < 1 / 3 and 0 <= wrist[1] < .5) or
+                     (secondary < .15 and secondary < primary))
+    return wrong
+
+
 def samples(path):
     capture = cv2.VideoCapture(str(path))
     rate = capture.get(cv2.CAP_PROP_FPS)
@@ -76,9 +92,7 @@ def main():
         if args.tasks:
             selection.reset()
             return
-        detector.model.reset()
-        if hasattr(detector, 'selection'):
-            detector.selection.reset()
+        detector.reset()
     def detect(image, stamp):
         nonlocal clock, last_poses, last_hands, last_scores
         if args.tasks:
@@ -115,8 +129,41 @@ def main():
                 frame[start:start + count] = [[p.x, p.y, p.z] for p in part.landmark[:count]]
         return frame
     totals = dict(clips=0, top1=0, top3=0, composite_top1=0, composite_top3=0,
-                  clean_frames=0, clean_hands=0, composite_frames=0, wrong_person_hands=0,
+                  clean_frames=0, clean_hands=0, clean_two_hand_frames=0, composite_frames=0, wrong_person_hands=0,
                   clutter_frames=0, false_hands=0)
+    references = {}
+    reference_model = None
+    def source_wrists(index, images):
+        nonlocal reference_model
+        if index not in references:
+            if reference_model is None:
+                if args.tasks:
+                    reference_model = vision.PoseLandmarker.create_from_options(vision.PoseLandmarkerOptions(
+                        base_options=python.BaseOptions(model_asset_path=str(assets / 'pose_landmarker_lite.task')),
+                        running_mode=vision.RunningMode.IMAGE))
+                else:
+                    reference_model = mp.solutions.holistic.Holistic(static_image_mode=False, model_complexity=1,
+                        min_detection_confidence=.5, min_tracking_confidence=.5)
+            if not args.tasks:
+                reference_model.reset()
+            wrists = []
+            for _, image in images:
+                row = []
+                rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+                if args.tasks:
+                    result = reference_model.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb))
+                    body = result.pose_landmarks[0] if result.pose_landmarks else []
+                else:
+                    result = reference_model.process(rgb)
+                    for hand in (result.left_hand_landmarks, result.right_hand_landmarks):
+                        if hand:
+                            row.append([hand.landmark[0].x, hand.landmark[0].y])
+                    body = result.pose_landmarks.landmark if result.pose_landmarks else []
+                if body:
+                    row.extend([[body[j].x, body[j].y] for j in (15, 16) if body[j].visibility > .1])
+                wrists.append(np.asarray(row).reshape(-1, 2))
+            references[index] = wrists
+        return references[index]
     # Face-only crops and flat/geometric objects have no true hands by construction.
     clutter = []
     empty = np.full((480, 640, 3), 150, np.uint8)
@@ -135,7 +182,9 @@ def main():
         path = Path(clip['video']).resolve()
         assert path.is_relative_to(public), 'Refusing non-public video'
         source = list(samples(path))
-        other = list(samples(Path(clips[(i + 7) % len(clips)]['video'])))
+        other_index = (i + 7) % len(clips)
+        other = list(samples(Path(clips[other_index]['video'])))
+        primary_refs, secondary_refs = source_wrists(i, source), source_wrists(other_index, other)
         row = dict(word=normalize_label(clip['word']), frames=len(source))
         for composite in (False, True):
             reset()
@@ -166,11 +215,7 @@ def main():
                 hands = [frame[start:start + 21] for start in (468, 522) if np.isfinite(frame[start, 0])]
                 prefix = 'composite' if composite else 'clean'
                 totals[prefix + '_frames'] += 1
-                if composite:
-                    # Count only wrists inside the exclusive background tile; ambiguous overlap is excluded.
-                    wrong += sum(int(hand[0, 0] < 1 / 6 and hand[0, 1] < .5) for hand in hands)
-                else:
-                    totals['clean_hands'] += len(hands)
+                if not composite:
                     raw_frame = detector.pending[0] if not args.tasks and not args.raw else frame
                     center_distance = abs(at - len(source) // 2)
                     if center_distance < face_distance and np.isfinite(raw_frame[:11 if args.tasks else 468]).all():
@@ -182,6 +227,16 @@ def main():
                         overlaps = any(np.all(h.max(axis=0) >= lo) and np.all(h.min(axis=0) <= hi) for h in raw_hands)
                         if crop.size and not overlaps:
                             best_face, face_distance = cv2.resize(crop, (320, 320)), center_distance
+            if composite:
+                for at, frame in enumerate(frames):
+                    foreground = primary_refs[at] * [2 / 3, 1] + [1 / 6, 0]
+                    foreground = foreground[~((foreground[:, 0] < 1 / 3) & (foreground[:, 1] < .5))]
+                    background = secondary_refs[at % len(other)] * [1 / 3, .5]
+                    wrong += wrong_person_hands(frame, foreground, background, image.shape[1] / image.shape[0])
+            else:
+                counts = np.isfinite(np.asarray(frames)[:, [468, 522], 0]).sum(axis=1)
+                totals['clean_hands'] += int(counts.sum())
+                totals['clean_two_hand_frames'] += int((counts == 2).sum())
             if not composite and best_face is not None:
                 clutter.append(best_face)
             try:
@@ -193,7 +248,7 @@ def main():
             totals[key + 'top3'] += int(any(c['label'] == row['word'] for c in top))
             row[key + 'top'] = [c['label'] for c in top]
             row[key + 'wrong_person_hands'] = int(wrong)
-            if args.cache and (args.tasks or args.raw):
+            if args.cache:
                 args.cache.mkdir(parents=True, exist_ok=True)
                 np.savez_compressed(args.cache / f'{i}-{int(composite)}.npz', frames=frames, stamps=stamps,
                     poses=cached_poses, hands=cached_hands, scores=cached_scores,
@@ -212,6 +267,8 @@ def main():
         pose.close()
     else:
         detector.close()
+    if reference_model is not None:
+        reference_model.close()
     totals['wrong_person_per_100'] = 100 * totals['wrong_person_hands'] / max(1, totals['composite_frames'])
     totals['false_per_100'] = 100 * totals['false_hands'] / max(1, totals['clutter_frames'])
     print(json.dumps(dict(summary=totals), default=int), flush=True)

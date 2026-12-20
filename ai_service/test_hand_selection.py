@@ -25,6 +25,78 @@ def pose(scale=1., x=.5):
 
 
 class HandSelectionTests(unittest.TestCase):
+    def test_evaluator_counts_background_hands_across_the_entire_composite(self):
+        from .evaluate_hand_selection import wrong_person_hands
+        frame = np.full((543, 3), np.nan)
+        frame[468:489] = moved(1, -.23, -.38)
+        frame[522:543] = moved(1, -.11, -.38)
+        self.assertEqual(wrong_person_hands(frame, [[.8, .8]], [[.31, .3]], 1.), 2)
+        frame[522:543] = moved(1, .32, .12)
+        self.assertEqual(wrong_person_hands(frame, [[.8, .8]], [[.31, .3]], 1.), 1)
+
+    def test_pose_wrist_confirms_extended_arm_outside_shoulder_radius(self):
+        primary = pose()
+        primary[15] = [.05, .98, 0, 1]
+        primary[16] = [.7, .7, 0, 1]
+        selection = HandSelection()
+        hands = [moved(1, -.43, .3)]
+        self.assertEqual(selection.select(hands, [primary], stamp=0)[0], [])
+        self.assertEqual(selection.select(hands, [primary], stamp=125)[0], [0])
+
+    def test_large_same_size_wrist_jump_must_reconfirm(self):
+        current, intruder = [moved(1, -.26)], [moved(1, .26)]
+        for aspect in (.75, 1., 16 / 9):
+            with self.subTest(aspect=aspect):
+                selection = HandSelection()
+                selection.select(current, aspect=aspect, stamp=0)
+                self.assertEqual(selection.select(current, aspect=aspect, stamp=125)[0], [0])
+                self.assertEqual(selection.select(intruder, aspect=aspect, stamp=250)[0], [])
+                self.assertEqual(selection.select(current, aspect=aspect, stamp=375)[0], [0])
+                self.assertEqual(selection.select(intruder, aspect=aspect, stamp=500)[0], [])
+                self.assertEqual(selection.select(intruder, aspect=aspect, stamp=625)[0], [0])
+
+    def test_fast_small_hand_confirms_without_losing_its_first_frame(self):
+        selection = HandSelection()
+        selection.select([moved(.4)], stamp=0)
+        self.assertEqual(selection.select([moved(.4, y=-.21)], stamp=125)[0], [0])
+        self.assertEqual(selection.confirmed_previous, [0])
+
+    def test_foreshortened_fingertip_keeps_a_nondegenerate_palm(self):
+        partial = HAND.copy()
+        partial[8] = partial[7] + .04 * (partial[6] - partial[5])
+        self.assertGreater(hand_size(partial, 1.), 0)
+
+    def test_eight_samples_keep_first_confirmed_hand_across_xyz_and_jpeg(self):
+        from .gesturesign_stream import WordStream
+        from .gesturesign_word import HolisticDetector, finish_features
+        for sources in ('xxxxxxxx', 'jxjxjxjx', 'xjxjxjxj'):
+            with self.subTest(sources=sources):
+                detector = HolisticDetector.__new__(HolisticDetector)
+                detector.selection = HandSelection()
+                detector.face_model = Mock()
+                detector.face_model.process.return_value.detections = []
+                detector.model = Mock()
+                detector.model.process.return_value = SimpleNamespace(face_landmarks=None, pose_landmarks=None,
+                    left_hand_landmarks=SimpleNamespace(landmark=[SimpleNamespace(x=x, y=y, z=z) for x, y, z in HAND]), right_hand_landmarks=None)
+                raw = np.full((543, 3), np.nan, np.float32)
+                raw[468:489] = HAND
+                def recognize(frames, stamps):
+                    finish_features(frames, stamps)
+                    return dict(candidates=[dict(label='test', score=.9)])
+                with patch('ai_service.gesturesign_stream.HolisticDetector', return_value=detector), patch('ai_service.gesturesign_stream.WordRecognizer') as model:
+                    model.return_value.recognize.side_effect = recognize
+                    stream = WordStream('unused')
+                    stream.reset(explicit=True)
+                    for i, source in enumerate(sources):
+                        result = stream.process(dict(timestamp_ms=i * 125, sequence=i, width=640, height=480),
+                            np.zeros((480, 640, 3), np.uint8) if source == 'j' else None,
+                            raw if source == 'x' else None)
+                        self.assertEqual(result['hands'], int(i > 0))
+                    self.assertEqual(list(stream.timestamps), list(range(0, 1000, 125)))
+                    self.assertTrue(np.isfinite(stream.frames[0][468:489]).all())
+                    self.assertAlmostEqual(stream.aspect, 4 / 3)
+                    self.assertEqual(stream.end_segment()['confirmed'], 'test')
+
     def test_word_window_releases_first_frame_only_after_confirmation(self):
         from .gesturesign_stream import WordStream
         from .gesturesign_word import HolisticDetector

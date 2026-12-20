@@ -94,7 +94,8 @@ class WordSession:
             for side, points in zip(labels, landmarks):
                 hands[int(side == 'Right')] = points
         return self._request(dict(action='hands', timestamp_ms=meta['timestamp_ms'],
-                                  sequence=self.last_sequence), hands.tobytes())
+                                  sequence=self.last_sequence, width=observation['width'],
+                                  height=observation['height']), hands.tobytes())
 
     def _request(self, meta, payload=b''):
         header = json.dumps(meta).encode()

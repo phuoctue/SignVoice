@@ -146,7 +146,8 @@ async function holistic(delegate: Delegate, task: Prefetched, poseTask: Prefetch
       const holisticNose = r.poseLandmarks[0]?.[0], primaryNose = pose?.[0];
       const samePerson = primaryNose && holisticNose && Math.hypot((primaryNose.x - holisticNose.x) * aspect(image), primaryNose.y - holisticNose.y) < .15;
       const face = samePerson ? r.faceLandmarks[0] : undefined;
-      const accepted = selected.indices.map(i => hands[i]);
+      if (!samePerson) selection.reset();
+      const accepted = samePerson ? selected.indices.map(i => hands[i]) : [];
       return {
         frame: assembleFrame({
           hands: accepted,

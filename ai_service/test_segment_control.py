@@ -75,7 +75,9 @@ class SegmentTests(unittest.TestCase):
         ):
             with self.subTest(labels=labels):
                 session.observe(dict(timestamp_ms=123, hand_observation=dict(
-                    handedness=labels, landmarks=points)))
+                    width=640, height=480, handedness=labels, landmarks=points)))
+                self.assertEqual(session._request.call_args.args[0]['width'], 640)
+                self.assertEqual(session._request.call_args.args[0]['height'], 480)
                 payload = session._request.call_args.args[1]
                 np.testing.assert_allclose(np.frombuffer(payload, np.float32).reshape(2, 21, 3), expected)
 
@@ -84,7 +86,7 @@ class SegmentTests(unittest.TestCase):
         session._request = Mock(return_value=dict(ready=True))
         session.reset()
         meta = dict(timestamp_ms=123, hand_observation=dict(
-            handedness=['Right'], landmarks=[[[.5, .25, -.1]] * 21]))
+            width=640, height=480, handedness=['Right'], landmarks=[[[.5, .25, -.1]] * 21]))
         self.assertIsNone(session.observe(meta))
         session.start_segment()
         session.observe(meta)

@@ -5,7 +5,6 @@ import time
 import numpy as np
 
 from .gesturesign_word import HolisticDetector, WordRecognizer
-from .hand_selection import HandSelection
 
 
 class WordStream:
@@ -16,7 +15,6 @@ class WordStream:
 
     def reset(self, explicit=False):
         self.detector.reset()
-        self.observation_selection = HandSelection()
         self.primary_pose = None
         self.pose_stamp = -float('inf')
         self.aspect = 1.
@@ -73,26 +71,23 @@ class WordStream:
             frame = self.detector.detect(image, stamp)
             self.primary_pose = frame[489:522].copy()
             self.pose_stamp = stamp
-            confirmed = self.detector.confirmed_frame
-            # Release a buffered first observation only once its track is confirmed.
-            if isinstance(confirmed, tuple) and not self.cooldown:
-                previous, previous_stamp = confirmed
-                if self.timestamps and self.timestamps[-1] == previous_stamp:
-                    for start in (468, 522):
-                        if np.isfinite(previous[start:start + 21]).all():
-                            self.frames[-1][start:start + 21] = previous[start:start + 21]
-                elif not self.frames:
-                    self.frames.append(previous)
-                    self.timestamps.append(previous_stamp)
         else:
-            frame = frame.copy()
-            slots = [start for start in (468, 522) if np.isfinite(frame[start:start + 21]).all()]
-            poses = [self.primary_pose] if self.primary_pose is not None and 0 <= stamp - self.pose_stamp <= 350 else []
-            indices, _ = self.observation_selection.select([frame[start:start + 21] for start in slots], poses,
-                self.aspect, stamp)
-            for i, start in enumerate(slots):
-                if i not in indices:
-                    frame[start:start + 21] = np.nan
+            if 'width' in meta and 'height' in meta:
+                self.aspect = meta['width'] / meta['height']
+            recent_pose = self.primary_pose is not None and 0 <= stamp - self.pose_stamp <= 350
+            frame = self.detector.select_frame(frame, self.aspect, stamp,
+                [self.primary_pose] if recent_pose else [], self.detector.subject if recent_pose else None)
+        confirmed = self.detector.confirmed_frame
+        # Release a buffered first observation only once its track is confirmed.
+        if isinstance(confirmed, tuple) and not self.cooldown:
+            previous, previous_stamp = confirmed
+            if self.timestamps and self.timestamps[-1] == previous_stamp:
+                for start in (468, 522):
+                    if np.isfinite(previous[start:start + 21]).all():
+                        self.frames[-1][start:start + 21] = previous[start:start + 21]
+            elif not self.frames:
+                self.frames.append(previous)
+                self.timestamps.append(previous_stamp)
         holistic_ms = 1000 * (time.perf_counter() - started)
         hands = int(np.isfinite(frame[[468, 522], 0]).sum())
         result.update(hands=hands, landmarks=[frame[start:start + 21, :2].tolist()

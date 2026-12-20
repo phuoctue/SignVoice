@@ -12,7 +12,7 @@ const code = transformSync(readFileSync(new URL("../lib/asl/tracker-core.ts", im
 }).code;
 const fixture = JSON.parse(readFileSync(new URL("../lib/sign-practice/__fixtures__/hand-selection.json", import.meta.url), "utf8"));
 
-for (const featureSet of ["hands_pose", "hands_pose_lips"] as const) test(`ASL ${featureSet} filters before assembling model features and closes all graphs`, async () => {
+for (const [featureSet, mismatch] of [["hands_pose", false], ["hands_pose_lips", false], ["hands_pose_lips", true]] as const) test(`ASL ${featureSet} filters before assembling model features (identity mismatch: ${mismatch}) and closes all graphs`, async () => {
   const hand = fixture.hand.map(([x, y, z]: number[]) => ({ x, y, z }));
   const intruder = hand.map((p: { x: number; y: number; z: number }) => ({ x: .1 + (p.x - .48) * .2, y: .3 + (p.y - .68) * .2, z: p.z }));
   const primary = Array.from({ length: 33 }, () => ({ x: .5, y: .35, z: 0, visibility: 1 }));
@@ -30,7 +30,7 @@ for (const featureSet of ["hands_pose", "hands_pose_lips"] as const) test(`ASL $
     FilesetResolver: { forVisionTasks: async () => ({}) },
     HandLandmarker: factory("hand", { landmarks: [intruder, hand], handedness: [[{ categoryName: "Right", score: .99 }], [{ categoryName: "Left", score: .99 }]] }),
     PoseLandmarker: factory("pose", { landmarks: [background, primary] }),
-    HolisticLandmarker: factory("holistic", { leftHandLandmarks: [hand], rightHandLandmarks: [intruder], poseLandmarks: [primary], faceLandmarks: [hand] }),
+    HolisticLandmarker: factory("holistic", { leftHandLandmarks: [hand], rightHandLandmarks: [intruder], poseLandmarks: [mismatch ? background : primary], faceLandmarks: [hand] }),
   };
   const exports = {} as { createTracker(options: TrackerOptions): Promise<Tracker> };
   runInNewContext(code, { exports, fetch: async () => new Response(new Uint8Array([0])), ReadableStream, Uint8Array,
@@ -46,7 +46,8 @@ for (const featureSet of ["hands_pose", "hands_pose_lips"] as const) test(`ASL $
   const image = { width: 640, height: 480 } as ImageBitmap;
   const frame = (stamp: number) => tracker.detect(image, stamp).frame as unknown as { hands: unknown[]; face?: unknown[] };
   assert.equal(frame(0).hands.length, 0);
-  assert.equal(frame(125).hands.length, 1);
+  assert.equal(frame(125).hands.length, mismatch ? 0 : 1);
+  if (mismatch) assert.equal(frame(250).face, null);
   assert.ok(options.some(o => o.numPoses === 3));
   if (featureSet === "hands_pose") assert.ok(options.some(o => o.numHands === 4));
   tracker.close();

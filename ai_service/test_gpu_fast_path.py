@@ -5,6 +5,7 @@ from collections import deque
 import numpy as np
 from .engine import VideoSession
 from .session_trace import SessionTrace
+from .hand_selection import HandSelection
 
 class GpuFastPathTests(unittest.TestCase):
     def session(self):
@@ -22,10 +23,37 @@ class GpuFastPathTests(unittest.TestCase):
         v.last_observation_timestamp=-1.
         v.last_frame=None;v.last_result=None;v.publication=0
         v.trace=SessionTrace(None,{})
+        v.client_selection=HandSelection()
         return v
+
+    def test_client_process_observe_and_history_validate_and_confirm_hands(self):
+        from .test_hand_selection import HAND
+        for path in ('process', 'observe', 'history'):
+            for points in (HAND, np.array([[.2 + i * .01, .4, 0] for i in range(21)])):
+                with self.subTest(path=path, real_hand=points is HAND):
+                    v=self.session();v.context_aspect=None;seen=[]
+                    def features(found,*a,**kw):
+                        seen.append(len(found.hand_landmarks))
+                        return np.ones(126),np.zeros(8),found.hand_landmarks
+                    v.engine.runtime.features_from_result=features
+                    def meta(stamp):
+                        observation=dict(schema='mediapipe_hand_3d_v1',sdk='0.10.32',model_sha256='hash',
+                            width=32,height=24,timestamp_ms=stamp,landmarks=[points.tolist()],handedness=['Left'])
+                        return dict(sequence=stamp,timestamp_ms=stamp,width=32,height=24,hand_observation=observation)
+                    if path=='history':
+                        packet=meta(250)
+                        packet['hand_history']=[dict(timestamp_ms=t,landmarks=[points.tolist()],handedness=['Left']) for t in (0,125)]
+                        v.process(packet,np.zeros((24,32,3),np.uint8))
+                        self.assertEqual(seen,[0,1,1] if points is HAND else [0,0,0])
+                    else:
+                        run=lambda stamp: v.process(meta(stamp),np.zeros((24,32,3),np.uint8)) if path=='process' else v.observe(meta(stamp))
+                        self.assertEqual(run(0)['hands'],0)
+                        self.assertEqual(run(125)['hands'],int(points is HAND))
+                        if path=='observe':
+                            self.assertEqual(v.process(meta(100),np.zeros((24,32,3),np.uint8))['hands'],0)
     def test_current_gpu_observation_avoids_duplicate_cpu_flow(self):
         v=self.session()
-        with patch('ai_service.engine.browser_hand_result',return_value=SimpleNamespace(hand_landmarks=[])):
+        with patch('ai_service.engine.browser_hand_result',return_value=SimpleNamespace(hand_landmarks=[],handedness=[],hand_world_landmarks=[])):
             out=v.process({'timestamp_ms':100,'sequence':1},np.zeros((24,32,3),np.uint8))
         self.assertEqual(out['landmark_source'],'browser_gpu')
         v.detector.motion.begin.assert_not_called();v.detector.motion.observe.assert_not_called()
@@ -41,7 +69,7 @@ class GpuFastPathTests(unittest.TestCase):
     def test_android_local_gpu_also_avoids_duplicate_detector(self):
         v=self.session()
         meta={'timestamp_ms':100,'sequence':1,'hand_observation':{'platform':'android','delegate':'gpu'}}
-        with patch('ai_service.engine.browser_hand_result',return_value=SimpleNamespace(hand_landmarks=[])):
+        with patch('ai_service.engine.browser_hand_result',return_value=SimpleNamespace(hand_landmarks=[],handedness=[],hand_world_landmarks=[])):
             out=v.process(meta,np.zeros((24,32,3),np.uint8))
         self.assertEqual(out['landmark_source'],'android_gpu')
         v.detector.detect_for_video.assert_not_called()
@@ -49,7 +77,7 @@ class GpuFastPathTests(unittest.TestCase):
     def test_browser_local_cpu_skips_second_server_cpu_detection(self):
         v=self.session()
         meta={'timestamp_ms':100,'sequence':1,'hand_observation':{'platform':'web','delegate':'cpu'}}
-        with patch('ai_service.engine.browser_hand_result',return_value=SimpleNamespace(hand_landmarks=[])):
+        with patch('ai_service.engine.browser_hand_result',return_value=SimpleNamespace(hand_landmarks=[],handedness=[],hand_world_landmarks=[])):
             out=v.process(meta,np.zeros((24,32,3),np.uint8))
         self.assertEqual(out['landmark_source'],'browser_cpu')
         v.detector.detect_for_video.assert_not_called()
@@ -58,7 +86,7 @@ class GpuFastPathTests(unittest.TestCase):
         v=self.session()
         meta={'timestamp_ms':100,'sequence':1,'hand_observation':{
             'init_ms':7300,'processing_ms':float('nan'),'fps':24,'recovery_enabled':False}}
-        with patch('ai_service.engine.browser_hand_result',return_value=SimpleNamespace(hand_landmarks=[])):
+        with patch('ai_service.engine.browser_hand_result',return_value=SimpleNamespace(hand_landmarks=[],handedness=[],hand_world_landmarks=[])):
             out=v.process(meta,np.zeros((24,32,3),np.uint8))
         self.assertEqual(out['client_detector'],{'init_ms':7300.,'fps':24.,'recovery_enabled':False})
 
@@ -75,7 +103,7 @@ class GpuFastPathTests(unittest.TestCase):
         v=self.session()
         meta={'timestamp_ms':100,'sequence':1,'hand_observation':{
             'asset_load_ms':3400,'detector_init_ms':500,'raw_hands':2,'rejected_hands':0}}
-        with patch('ai_service.engine.browser_hand_result',return_value=SimpleNamespace(hand_landmarks=[])):
+        with patch('ai_service.engine.browser_hand_result',return_value=SimpleNamespace(hand_landmarks=[],handedness=[],hand_world_landmarks=[])):
             out=v.process(meta,np.zeros((24,32,3),np.uint8))
         self.assertEqual(out['client_detector'],{'asset_load_ms':3400.,'detector_init_ms':500.,'raw_hands':2.,'rejected_hands':0.})
 
@@ -102,7 +130,7 @@ class GpuFastPathTests(unittest.TestCase):
             output=(0,np.array([0]),1.,True,None,True)
             v.worker.poll_with_details.return_value=((output,np.array([.9]),False,None,
                 {'time':completed,'label':'ă'}),{'prediction_timestamp_ms':stamp})
-            with patch('ai_service.engine.browser_hand_result',return_value=SimpleNamespace(hand_landmarks=[])):
+            with patch('ai_service.engine.browser_hand_result',return_value=SimpleNamespace(hand_landmarks=[],handedness=[],hand_world_landmarks=[])):
                 return v.process({'timestamp_ms':stamp,'sequence':stamp},np.zeros((24,32,3),np.uint8))
         self.assertEqual([e['id'] for e in process(1000,1.)['events']],[1])
         self.assertEqual(process(1100,1.)['events'],[])
