@@ -161,8 +161,11 @@ class HandSelection:
                 if other is pose or pose_score(other, aspect) <= 0:
                     return False
                 other_shoulders = np.asarray(other)[[11, 12], :2] * [aspect, 1]
-                return (wrist_distance(other, wrist, aspect) <= .35 * np.linalg.norm(other_shoulders[0] - other_shoulders[1]) or
-                    (distance(other, wrist) < .65 * distance(pose, wrist) and distance(other, wrist) < .3 * width))
+                other_width = np.linalg.norm(other_shoulders[0] - other_shoulders[1])
+                other_wrist = wrist_distance(other, wrist, aspect) / other_width
+                primary_distance = distance(pose, wrist) / width
+                return ((other_wrist <= .35 and other_wrist < primary_distance) or
+                    (distance(other, wrist) / other_width < .65 * primary_distance and distance(other, wrist) < .3 * width))
             candidates = [c for c in candidates if not any(belongs_elsewhere(other, c[2]) for other in poses)]
         else:
             candidates.sort(key=lambda c: -c[1])

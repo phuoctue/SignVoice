@@ -118,8 +118,10 @@ export class HandSelection {
       const belongsElsewhere = (other: Landmark[], wrist: number[]) => {
         if (other === pose || poseScore(other, aspect) <= 0) return false;
         const otherWidth = Math.hypot((other[11].x - other[12].x) * aspect, other[11].y - other[12].y);
-        return wristDistance(other, wrist, aspect) <= .35 * otherWidth ||
-          (distanceToWrist(other, wrist) < .65 * distanceToWrist(pose, wrist) && distanceToWrist(other, wrist) < .3 * width);
+        const otherWrist = wristDistance(other, wrist, aspect) / otherWidth;
+        const primaryDistance = distanceToWrist(pose, wrist) / width;
+        return (otherWrist <= .35 && otherWrist < primaryDistance) ||
+          (distanceToWrist(other, wrist) / otherWidth < .65 * primaryDistance && distanceToWrist(other, wrist) < .3 * width);
       };
       candidates = candidates.filter(c => !poses.some(other => belongsElsewhere(other, c.wrist)));
     } else {

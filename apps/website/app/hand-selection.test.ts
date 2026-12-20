@@ -13,6 +13,42 @@ function pose(scale = 1, x = .5) {
 }
 const move = (scale = 1, x = 0, y = 0) => hand.map(p => ({ x: .48 + (p.x - .48) * scale + x, y: .68 + (p.y - .68) * scale + y, z: 0 }));
 
+test("a primary wrist wins against a nearby secondary wrist, including mirrored inputs", () => {
+  for (const mirrored of [false, true]) {
+    for (const wrist of [15, 16]) {
+      const primary = pose(), background = pose(.252 / .34, .8);
+      primary[wrist] = { x: .65, y: .52, z: 0, visibility: 1 };
+      background[wrist] = { x: .73, y: .52, z: 0, visibility: 1 };
+      const hands = [{ points: move(.26, .17, -.16) }, { points: move(.22, .25, -.16) }];
+      if (mirrored) for (const points of [primary, background, ...hands.map(h => h.points)]) for (const p of points) p.x = 1 - p.x;
+      for (const bodies of [[primary, background], [background, primary]]) {
+        for (const reverse of [false, true]) {
+          const filter = new HandSelection();
+          for (const stamp of [0, 125, 250, 375]) {
+            const result = filter.select(reverse ? [...hands].reverse() : hands, bodies, 1, stamp);
+            assert.equal(result.pose, primary);
+            assert.deepEqual(result.indices, reverse ? [1] : [0]);
+          }
+        }
+      }
+    }
+  }
+});
+
+test("a secondary wrist must be strictly closer in shoulder widths; primary wins ties", () => {
+  for (const mirrored of [false, true]) {
+    for (const [primaryX, backgroundX, backgroundWidth, expected] of [[.59, .70, .252, [0]], [.59, .69, .252, []], [.65, .65, .252, [0]], [.59, .68, .1, [0]]] as const) {
+      const primary = pose(), background = pose(backgroundWidth / .34, .8);
+      primary[15] = { x: primaryX, y: .52, z: 0, visibility: 1 };
+      background[15] = { x: backgroundX, y: .52, z: 0, visibility: 1 };
+      const hands = [{ points: move(.26, .17, -.16) }];
+      if (mirrored) for (const points of [primary, background, hands[0].points]) for (const p of points) p.x = 1 - p.x;
+      const filter = new HandSelection();
+      for (const stamp of [0, 125, 250, 375]) assert.deepEqual(filter.select(hands, [primary, background], 1, stamp).indices, expected);
+    }
+  }
+});
+
 test("a background wrist never chooses the primary while foreground hands are down", () => {
   const primary = pose(), background = pose(.252 / .34, .8);
   primary[15] = { x: .4, y: .94, z: 0, visibility: 1 };
@@ -41,12 +77,19 @@ test("a gap then primary wrist acceptance emits only the current hand", () => {
   assert.deepEqual(filter.select([], [primary], 1, 375).indices, []);
 });
 
-test("a background wrist is rejected where the primary forearm crosses it", () => {
-  const primary = pose(), background = pose(.252 / .34, .8);
-  primary[13] = { x: .2, y: .45, z: 0, visibility: 1 };
-  primary[15] = { x: .9, y: .45, z: 0, visibility: 1 };
-  background[15] = { x: .8, y: .45, z: 0, visibility: 1 };
-  assert.deepEqual(new HandSelection().select([{ points: move(.5, .32, -.23) }], [primary, background], 1, 0).indices, []);
+test("a secondary wrist beats a nearby primary forearm but not an exact tie", () => {
+  for (const mirrored of [false, true]) {
+    for (const [armY, expected] of [[.45, [0]], [.46, []]] as const) {
+      const primary = pose(), background = pose(.252 / .34, .8);
+      primary[13] = { x: .2, y: armY, z: 0, visibility: 1 };
+      primary[15] = { x: .9, y: armY, z: 0, visibility: 1 };
+      background[15] = { x: .8, y: .45, z: 0, visibility: 1 };
+      const hands = [{ points: move(.5, .32, -.23) }];
+      if (mirrored) for (const points of [primary, background, hands[0].points]) for (const p of points) p.x = 1 - p.x;
+      const filter = new HandSelection();
+      for (const stamp of [0, 125, 250, 375]) assert.deepEqual(filter.select(hands, [primary, background], 1, stamp).indices, expected);
+    }
+  }
 });
 
 test("the first primary wrist or forearm observation is immediate even for a small hand", () => {

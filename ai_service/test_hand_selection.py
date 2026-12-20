@@ -25,6 +25,39 @@ def pose(scale=1., x=.5):
 
 
 class HandSelectionTests(unittest.TestCase):
+    def test_primary_wrist_wins_against_a_nearby_secondary_wrist(self):
+        for mirrored in (False, True):
+            for wrist in (15, 16):
+                primary, background = pose(), pose(.252 / .34, .8)
+                primary[wrist, :2], background[wrist, :2] = [.65, .52], [.73, .52]
+                hands = [moved(.26, .17, -.16), moved(.22, .25, -.16)]
+                if mirrored:
+                    for points in [primary, background, *hands]:
+                        points[:, 0] = 1 - points[:, 0]
+                for bodies in ([primary, background], [background, primary]):
+                    for reverse in (False, True):
+                        selection = HandSelection()
+                        for stamp in (0, 125, 250, 375):
+                            with self.subTest(mirrored=mirrored, wrist=wrist, reverse=reverse, stamp=stamp):
+                                indices, chosen = selection.select(hands[::-1] if reverse else hands, bodies, stamp=stamp)
+                                self.assertIs(chosen, primary)
+                                self.assertEqual(indices, [1] if reverse else [0])
+
+    def test_secondary_wrist_must_be_strictly_closer_in_shoulder_widths(self):
+        for mirrored in (False, True):
+            for primary_x, background_x, background_width, expected in (
+                    (.59, .70, .252, [0]), (.59, .69, .252, []), (.65, .65, .252, [0]), (.59, .68, .1, [0])):
+                primary, background = pose(), pose(background_width / .34, .8)
+                primary[15, :2], background[15, :2] = [primary_x, .52], [background_x, .52]
+                hands = [moved(.26, .17, -.16)]
+                if mirrored:
+                    for points in [primary, background, *hands]:
+                        points[:, 0] = 1 - points[:, 0]
+                selection = HandSelection()
+                for stamp in (0, 125, 250, 375):
+                    with self.subTest(mirrored=mirrored, primary_x=primary_x, background_x=background_x, stamp=stamp):
+                        self.assertEqual(selection.select(hands, [primary, background], stamp=stamp)[0], expected)
+
     def test_background_wrist_cannot_choose_the_primary_with_foreground_hands_down(self):
         primary, background = pose(), pose(.252 / .34, .8)
         primary[[15, 16], :2] = [[.4, .94], [.6, .94]]
@@ -48,11 +81,19 @@ class HandSelectionTests(unittest.TestCase):
             self.assertEqual(selection.select([moved(.5, .32, -.23)], [background],
                 stamp=stamp, subject=np.array([.5, .25, .2]))[0], [])
 
-    def test_background_wrist_is_rejected_even_where_primary_forearm_crosses_it(self):
-        primary, background = pose(), pose(.252 / .34, .8)
-        primary[13, :2], primary[15, :2] = [.2, .45], [.9, .45]
-        background[15, :2] = [.8, .45]
-        self.assertEqual(HandSelection().select([moved(.5, .32, -.23)], [primary, background])[0], [])
+    def test_secondary_wrist_beats_nearby_primary_forearm_but_not_an_exact_tie(self):
+        for mirrored in (False, True):
+            for arm_y, expected in ((.45, [0]), (.46, [])):
+                primary, background = pose(), pose(.252 / .34, .8)
+                primary[13, :2], primary[15, :2] = [.2, arm_y], [.9, arm_y]
+                background[15, :2] = [.8, .45]
+                hands = [moved(.5, .32, -.23)]
+                if mirrored:
+                    for points in [primary, background, *hands]:
+                        points[:, 0] = 1 - points[:, 0]
+                selection = HandSelection()
+                for stamp in (0, 125, 250, 375):
+                    self.assertEqual(selection.select(hands, [primary, background], stamp=stamp)[0], expected)
 
     def test_low_false_face_cannot_suppress_the_centered_primary_wrist_onset(self):
         primary = pose()
