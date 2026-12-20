@@ -13,6 +13,7 @@ import time
 import unicodedata
 
 import numpy as np
+from .hand_selection import HandSelection, primary_face
 
 # Upstream features.py uses absolute gesturesign imports; keep its bytes intact.
 sys.path.insert(0, str(Path(__file__).parent / 'vendor'))
@@ -90,16 +91,73 @@ class HolisticDetector:
         self.model = mp.solutions.holistic.Holistic(static_image_mode=False, model_complexity=1,
             smooth_landmarks=True, enable_segmentation=False, refine_face_landmarks=False,
             min_detection_confidence=.5, min_tracking_confidence=.5)
+        self.selection = HandSelection()
+        self.stamp = 0
+        self.face_model = None
+        self.pending = None
+        self.confirmed_frame = None
+        self.subject = None
 
-    def detect(self, bgr):
+    def reset(self):
+        self.model.reset()
+        self.selection.reset()
+        self.stamp = 0
+        self.pending = None
+        self.confirmed_frame = None
+        self.subject = None
+
+    def detect(self, bgr, timestamp_ms=None):
         import cv2
-        result = self.model.process(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
+        rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+        if self.face_model is None:
+            import mediapipe as mp
+            self.face_model = mp.solutions.face_detection.FaceDetection(model_selection=0, min_detection_confidence=.5)
+        subject = primary_face(self.face_model.process(rgb).detections, bgr.shape[1] / bgr.shape[0])
+        result = self.model.process(rgb)
         frame = np.full((543, 3), np.nan, np.float32)
         for part, start, count in [(result.face_landmarks, 0, 468), (result.left_hand_landmarks, 468, 21),
                                    (result.pose_landmarks, 489, 33), (result.right_hand_landmarks, 522, 21)]:
             if part is not None:
                 frame[start:start + count] = [[point.x, point.y, point.z] for point in part.landmark[:count]]
+        poses = []
+        if result.pose_landmarks is not None:
+            poses = [[[p.x, p.y, p.z, p.visibility] for p in result.pose_landmarks.landmark]]
+        self.subject = subject
+        stamp = time.monotonic() * 1000 if timestamp_ms is None else timestamp_ms
+        return self.select_frame(frame, bgr.shape[1] / bgr.shape[0], stamp, poses, subject)
+
+    def select_frame(self, frame, aspect, stamp, poses=(), subject=None):
+        """JPEG and client XYZ share tracks and the buffered first observation."""
+        frame = frame.copy()
+        hands, slots = [], []
+        for start in (468, 522):
+            if np.isfinite(frame[start:start + 21]).all():
+                hands.append(frame[start:start + 21])
+                slots.append(start)
+        self.stamp = stamp
+        indices, _ = self.selection.select(hands, poses, aspect, stamp, subject=subject,
+            sides=['left' if start == 468 else 'right' for start in slots])
+        self.confirmed_frame = None
+        if self.pending is not None and self.selection.confirmed_previous:
+            previous, previous_slots, previous_stamp = self.pending
+            confirmed = previous.copy()
+            confirmed[468:489] = confirmed[522:543] = np.nan
+            released = False
+            for i in self.selection.confirmed_previous:
+                if not 0 <= i < len(previous_slots) or previous_slots[i] not in [slots[j] for j in indices]:
+                    continue
+                start = previous_slots[i]
+                confirmed[start:start + 21] = previous[start:start + 21]
+                released = True
+            if released:
+                self.confirmed_frame = (confirmed, previous_stamp)
+        self.pending = (frame.copy(), slots, self.stamp)
+        for i, start in enumerate(slots):
+            if i not in indices:
+                frame[start:start + 21] = np.nan
         return frame
 
     def close(self):
         self.model.close()
+        if self.face_model is not None:
+            self.face_model.close()

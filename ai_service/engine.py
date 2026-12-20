@@ -13,6 +13,7 @@ from .protocol import browser_hand_result, browser_hand_history
 from .gesturesign_session import WordSessionPool, bundle_info
 from .gesturesign_word import holistic_version
 from .session_trace import SessionTrace
+from .hand_selection import HandSelection
 
 def ranked_candidates(labels,scores,allowed):
     ranked=[dict(label=label,score=float(score)) for label,score in zip(labels,scores)
@@ -82,6 +83,7 @@ class VideoSession:
             feature_pipeline=self.recognizer.config.get('feature_pipeline')))
 
     def _init_tracking(self):
+        self.client_selection=HandSelection()
         self.tracker=self.engine.runtime.HandSlotTracker()
         self.context=self.engine.runtime.SigningContextWorker(self.engine.folder/'face_detector.tflite')
         self.opencv=OpenCVCameraAnalysis()
@@ -125,6 +127,7 @@ class VideoSession:
         history_count=0
         for historical_stamp,historical_found in history:
             if historical_stamp<=self.last_observation_timestamp or historical_stamp>=stamp:continue
+            historical_found=self.client_selection.result(historical_found,w,h,historical_stamp)
             historical_found=r.foreground_hand_result(historical_found,w,h,None)
             hp,hw,hh=r.features_from_result(historical_found,w,h,False,allow_low_hands=True,
                 tracker=self.tracker,now=historical_stamp/1000.,
@@ -136,6 +139,12 @@ class VideoSession:
             self.last_observation_timestamp=historical_stamp;history_count+=1
             self.trace.add(hp,hw,hc,dict(sequence=meta['sequence'],timestamp_ms=historical_stamp,
                 landmark_source='browser_history',hands=len(hh)))
+        if browser_observed:
+            if stamp>self.last_observation_timestamp:
+                found=self.client_selection.result(found,w,h,stamp)
+            else:
+                found=copy.copy(found)
+                found.hand_landmarks=[];found.handedness=[];found.hand_world_landmarks=[]
         found=r.foreground_hand_result(found,w,h,anchor)
         detector_done=time.perf_counter()
         current_observation=stamp>self.last_observation_timestamp
@@ -195,6 +204,7 @@ class VideoSession:
         if self.mode=='all' and self.context_aspect is not None:
             if abs(meta['width']/meta['height']-self.context_aspect)<.01:
                 anchor,face_stamp=self.context.snapshot(stamp/1000.)
+        found=self.client_selection.result(found,meta['width'],meta['height'],stamp)
         found=r.foreground_hand_result(found,meta['width'],meta['height'],anchor)
         pose,wrist,hands=r.features_from_result(found,meta['width'],meta['height'],False,
             allow_low_hands=True,tracker=self.tracker,now=stamp/1000.,

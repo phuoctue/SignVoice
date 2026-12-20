@@ -13,12 +13,12 @@ import {
   HandLandmarker,
   HolisticLandmarker,
   PoseLandmarker,
-  type NormalizedLandmark,
 } from '@mediapipe/tasks-vision';
 import { assembleFrame, type DetectedHand } from './assemble';
 import { assetUrl } from './assets';
 import type { FeatureSet } from './features';
 import type { Frame } from './landmarks';
+import { HandSelection } from '../hand-selection';
 
 export type Delegate = 'GPU' | 'CPU';
 
@@ -40,6 +40,7 @@ export interface Tracker {
 }
 
 type Image = ImageBitmap | HTMLVideoElement;
+const aspect = (image: Image) => 'videoWidth' in image ? image.videoWidth / image.videoHeight : image.width / image.height;
 
 interface Prefetched {
   stream(): ReadableStreamDefaultReader<Uint8Array>;
@@ -73,7 +74,7 @@ function prefetch(url: string): Prefetched {
   };
 }
 
-const points = (list: NormalizedLandmark[] | undefined) =>
+const points = (list: { x: number; y: number; z: number }[] | undefined) =>
   (list ?? []).map((p) => ({ x: p.x, y: p.y, z: p.z }));
 
 async function handsAndPose(
@@ -84,14 +85,14 @@ async function handsAndPose(
   const hand = await HandLandmarker.createFromOptions(fileset, {
     baseOptions: { modelAssetBuffer: models.hand.stream(), delegate },
     runningMode: 'VIDEO',
-    numHands: 2,
+    numHands: 4,
   });
   const pose = await PoseLandmarker.createFromOptions(fileset, {
     baseOptions: { modelAssetBuffer: models.pose.stream(), delegate },
     runningMode: 'VIDEO',
-    // Two, so a second person in view is noticed (and recognition pauses).
-    numPoses: 2,
+    numPoses: 3,
   });
+  const selection = new HandSelection();
   return {
     delegate,
     detect(image: Image, t: number): Detected {
@@ -101,11 +102,13 @@ async function handsAndPose(
         points: points(lm),
         label: h.handedness[i]?.[0]?.categoryName ?? '',
       }));
-      const firstPose = p.landmarks[0];
+      const selected = selection.select(h.landmarks.map((points, i) => ({ points, score: h.handedness[i]?.[0]?.score, side: h.handedness[i]?.[0]?.categoryName })), p.landmarks, aspect(image), t);
+      const firstPose = selected.pose;
+      const accepted = selected.indices.map(i => hands[i]);
       return {
-        frame: assembleFrame({ hands, pose: firstPose ? points(firstPose) : null }),
-        poses: p.landmarks.length,
-        hands: hands.length,
+        frame: assembleFrame({ hands: accepted, pose: firstPose ? points(firstPose) : null }),
+        poses: firstPose ? 1 : 0,
+        hands: accepted.length,
       };
     },
     close() {
@@ -115,12 +118,20 @@ async function handsAndPose(
   };
 }
 
-async function holistic(delegate: Delegate, task: Prefetched): Promise<Tracker> {
+async function holistic(delegate: Delegate, task: Prefetched, poseTask: Prefetched): Promise<Tracker> {
   const fileset = await FilesetResolver.forVisionTasks(assetUrl('mediapipeWasm'));
   const model = await HolisticLandmarker.createFromOptions(fileset, {
     baseOptions: { modelAssetBuffer: task.stream(), delegate },
     runningMode: 'VIDEO',
   });
+  let body: PoseLandmarker;
+  try {
+    body = await PoseLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetBuffer: poseTask.stream(), delegate },
+      runningMode: 'VIDEO', numPoses: 3,
+    });
+  } catch (error) { model.close(); throw error; }
+  const selection = new HandSelection();
   return {
     delegate,
     detect(image: Image, t: number): Detected {
@@ -130,20 +141,26 @@ async function holistic(delegate: Delegate, task: Prefetched): Promise<Tracker> 
       const right = r.rightHandLandmarks[0];
       if (left) hands.push({ points: points(left), side: 'left' });
       if (right) hands.push({ points: points(right), side: 'right' });
-      const pose = r.poseLandmarks[0];
-      const face = r.faceLandmarks[0];
+      const selected = selection.select(hands.map(h => ({ points: [...h.points], side: h.side })), body.detectForVideo(image, t).landmarks, aspect(image), t);
+      const pose = selected.pose;
+      const holisticNose = r.poseLandmarks[0]?.[0], primaryNose = pose?.[0];
+      const samePerson = primaryNose && holisticNose && Math.hypot((primaryNose.x - holisticNose.x) * aspect(image), primaryNose.y - holisticNose.y) < .15;
+      const face = samePerson ? r.faceLandmarks[0] : undefined;
+      if (!samePerson) selection.clearHands();
+      const accepted = samePerson ? selected.indices.map(i => hands[i]) : [];
       return {
         frame: assembleFrame({
-          hands,
-          pose: pose ? points(pose) : null,
+          hands: accepted,
+          pose: samePerson ? points(r.poseLandmarks[0]) : pose ? points(pose) : null,
           face: face ? points(face) : null,
         }),
-        poses: r.poseLandmarks.length,
-        hands: hands.length,
+        poses: pose ? 1 : 0,
+        hands: accepted.length,
       };
     },
     close() {
       model.close();
+      body.close();
     },
   };
 }
@@ -154,11 +171,12 @@ export async function createTracker(opts: TrackerOptions): Promise<Tracker> {
   let build: (delegate: Delegate) => Promise<Tracker>;
   if (opts.featureSet === 'hands_pose_lips') {
     const model = prefetch(`${models}holistic_landmarker.task`);
-    build = (delegate) => holistic(delegate, model);
+    const pose = prefetch(assetUrl('poseModel'));
+    build = (delegate) => holistic(delegate, model, pose);
   } else {
     const tasks = {
-      hand: prefetch(`${models}hand_landmarker.task`),
-      pose: prefetch(`${models}pose_landmarker_lite.task`),
+      hand: prefetch(assetUrl('handModel')),
+      pose: prefetch(assetUrl('poseModel')),
     };
     build = (delegate) => handsAndPose(delegate, tasks);
   }

@@ -2,6 +2,7 @@ import type { HandLandmarker, PoseLandmarker } from "@mediapipe/tasks-vision";
 import type { LandmarkFrame } from "../types.ts";
 
 import { toLandmarkFrame } from "./extractor.ts";
+import { HandSelection } from "../../hand-selection.ts";
 
 export interface LoadProgress {
 	asset: string;
@@ -31,6 +32,7 @@ const scope = globalThis as unknown as {
 };
 if (!scope.document && typeof scope.importScripts === "function") {
 	let hands: HandLandmarker | undefined, pose: PoseLandmarker | undefined;
+	const selection = new HandSelection();
 	let initializing = false;
 	let ready: DetectorReady | undefined;
 	const root = new URL("/sign-practice/", scope.location.origin);
@@ -117,13 +119,13 @@ if (!scope.document && typeof scope.importScripts === "function") {
 						baseOptions: { modelAssetBuffer: handModel, delegate },
 						canvas: new OffscreenCanvas(640, 480),
 						runningMode: "VIDEO",
-						numHands: 2,
+						numHands: 4,
 					});
 					pose = await PoseLandmarker.createFromOptions(files, {
 						baseOptions: { modelAssetBuffer: poseModel, delegate },
 						canvas: new OffscreenCanvas(640, 480),
 						runningMode: "VIDEO",
-						numPoses: 1,
+						numPoses: 3,
 						outputSegmentationMasks: false,
 					});
 					// Cold GPU shaders belong to preparation, before the attempt clock starts.
@@ -169,9 +171,10 @@ if (!scope.document && typeof scope.importScripts === "function") {
 			if (!hands || !pose) throw new Error("DETECTOR_NOT_READY");
 			const body = pose.detectForVideo(data.frame, data.timestampMs);
 			const result = hands.detectForVideo(data.frame, data.timestampMs);
+			const selected = selection.select(result.landmarks.map((points, i) => ({ points, score: result.handedness[i]?.[0]?.score, side: result.handedness[i]?.[0]?.categoryName })), body.landmarks, data.frame.width / data.frame.height, data.timestampMs);
 			const frame = toLandmarkFrame(
-				result,
-				body,
+				{ landmarks: selected.indices.map(i => result.landmarks[i]), handedness: selected.indices.map(i => result.handedness[i]) },
+				{ landmarks: selected.pose ? [selected.pose] : [] },
 				data.frame.width / data.frame.height,
 				data.timestampMs,
 			);
