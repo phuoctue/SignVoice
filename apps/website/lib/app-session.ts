@@ -8,6 +8,7 @@ import { apiErrorMessage } from "./api-errors.ts";
 import { LearningMetrics } from "./learning-metrics.ts";
 
 export type ApiPath = `/api/v1/${string}`;
+type RequestPath = ApiPath | "/sign-ai/v1/compose";
 export type RawTextResponse = { text: string; contentType: string; contentDisposition: string | null };
 const earlyLifetime = 10_000;
 // The server replays a lost rotation for 10 s, so a timed-out first try (5 s) still leaves the retry well inside it.
@@ -106,10 +107,11 @@ export function createAppSession(
   }
 
   /** `detached` keeps the request alive when the page goes away, so a server-side rotation is never left unanswered. */
-  async function sendOnce(path: ApiPath, options: ApiOptions = {}, bearer?: string, detached = false) {
+  async function sendOnce(path: RequestPath, options: ApiOptions = {}, bearer?: string, detached = false) {
     const origin = "https://signvoice.invalid";
     const url = new URL(path, origin);
-    if (url.origin !== origin || url.hash || !url.pathname.startsWith("/api/v1/") ||
+    const compose = path === "/sign-ai/v1/compose" && options.method === "POST";
+    if (url.origin !== origin || url.hash || (!url.pathname.startsWith("/api/v1/") && !compose) ||
         url.pathname !== path.split("?")[0] || /%(?:2f|5c)/i.test(url.pathname)) {
       throw new Error("Đường dẫn API không hợp lệ.");
     }
@@ -136,6 +138,7 @@ export function createAppSession(
       if (response.ok && options.responseType === "blob") return await response.blob();
       const payload = record(await response.json().catch(() => null));
       if (response.ok && !payload) throw new ApiError(502, "INVALID_RESPONSE");
+      if (response.ok && compose) return payload;
       if (!response.ok || payload?.success !== true) {
         const err = record(payload?.error);
         const serverMessage = typeof err?.message === "string" && err.message.trim() ? err.message.trim() : undefined;
@@ -168,7 +171,7 @@ export function createAppSession(
     });
   }
 
-  function send(path: ApiPath, options: ApiOptions = {}, bearer?: string, detached = false): Promise<unknown> {
+  function send(path: RequestPath, options: ApiOptions = {}, bearer?: string, detached = false): Promise<unknown> {
     if (path.split("?")[0] !== "/api/v1/learning/progress/summary" || (options.method ?? "GET") !== "GET") {
       return sendOnce(path, options, bearer, detached);
     }
@@ -228,7 +231,7 @@ export function createAppSession(
     return refreshing;
   }
 
-  async function authorized(path: ApiPath, options?: ApiOptions, duringLogout = false) {
+  async function authorized(path: RequestPath, options?: ApiOptions, duringLogout = false) {
     for (let attempt = 0; ; attempt++) {
       if (!access || (signingOut && !duringLogout)) throw new Error(sessionExpired);
       const used = access;
@@ -252,7 +255,7 @@ export function createAppSession(
   }
 
   /** Takes a read started before /me finished. A failed one falls back to the normal request and its expiry handling. */
-  async function takeEarly(path: ApiPath, options?: ApiOptions) {
+  async function takeEarly(path: RequestPath, options?: ApiOptions) {
     const read = verified && (options?.method ?? "GET") === "GET" ? early.get(path) : undefined;
     if (!read) return authorized(path, options);
     early.delete(path);
@@ -264,7 +267,7 @@ export function createAppSession(
     return result;
   }
 
-  async function request<T>(path: ApiPath, decode: (value: unknown) => T | undefined, options?: ApiOptions): Promise<T> {
+  async function request<T>(path: RequestPath, decode: (value: unknown) => T | undefined, options?: ApiOptions): Promise<T> {
     return learningMetrics.request(path, options?.method ?? 'GET', options?.body, async () => {
       const value = await takeEarly(path, options);
       if (options?.signal?.aborted) throw new DOMException("Aborted", "AbortError");

@@ -21,6 +21,45 @@ const tokens = (accessToken: string) => success({ accessToken: accessToken.inclu
 const readObject = (value: unknown) => value && typeof value === "object" ? value : undefined;
 const test = (name: string, run: TestFn) => nodeTest(name, { timeout: 10_000 }, run);
 
+test("compose uses existing bearer transport and returns the raw AI response only for the exact POST path", async t => {
+  const calls: {path: string; init?: RequestInit}[] = [];
+  const token = fixtureToken("fixture");
+  const result = {text: "Tôi muốn học.", used_lm: true, status: "punctuated"};
+  const session = createAppSession(() => assert.fail(), request((path, init) => {
+    if (path.endsWith("/refresh")) return tokens(token);
+    if (path.endsWith("/me")) return success(user);
+    calls.push({path, init});
+    return Response.json(result);
+  }));
+  t.after(() => session.close());
+  assert.equal((await session.restore(true)).status, "ready");
+  assert.deepEqual(await session.request("/sign-ai/v1/compose", readObject, {method: "POST", body: {words: ["tôi", "muốn", "học"]}}), result);
+  assert.equal(new Headers(calls[0].init?.headers).get("Authorization"), `Bearer ${token}`);
+  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), {words: ["tôi", "muốn", "học"]});
+  for (const path of ["/sign-ai/v1/compose", "/sign-ai/v1/compose?x=1", "/sign-ai/health", "https://elsewhere.invalid/sign-ai/v1/compose"]) {
+    await assert.rejects(session.request(path as Parameters<typeof session.request>[0], readObject, path.endsWith("compose") ? undefined : {method: "POST"}));
+  }
+  assert.equal(calls.length, 1);
+});
+
+for (const code of ["AUTH_TOKEN_EXPIRED", "AUTH_SESSION_INVALID", "REAUTH_REQUIRED", "INVALID_TOKEN"]) {
+  test(`compose keeps existing POST 401 guard without replay: ${code}`, async t => {
+    let refreshes = 0, compositions = 0, expired = 0;
+    const session = createAppSession(() => { expired++; }, request(path => {
+      if (path.endsWith("/refresh")) { refreshes++; return tokens("fixture"); }
+      if (path.endsWith("/me")) return success(user);
+      compositions++;
+      return rejected(401, code);
+    }));
+    t.after(() => session.close());
+    await session.restore(true);
+    await assert.rejects(session.request("/sign-ai/v1/compose", readObject, {method: "POST", body: {words: ["tôi"]}}));
+    assert.equal(refreshes, 1);
+    assert.equal(compositions, 1);
+    assert.equal(expired, code === "INVALID_TOKEN" ? 1 : 0);
+  });
+}
+
 test("public navigation and reload restore only a verified member theme", async t => {
   assert.equal(isPublicThemePage("/tu-dien/hello"), true);
   assert.equal(isPublicThemePage("/"), true);

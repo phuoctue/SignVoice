@@ -13,6 +13,7 @@ import { useLocale } from "next-intl";
 import { localePath, unprefixedPath } from "../../../../../lib/i18n/types";
 import { CommunicateHeader } from "../communicate-header";
 import { useSaveConversation } from "../use-save-conversation";
+import { ModalDialog } from "../../tu-dien/library-controls";
 import type { CameraMode } from "./camera-stream";
 import { dictionarySentence, selectVoice, voiceLocale, type Language, type SignLanguage } from "../../../../../lib/sign-languages";
 import { record } from "../../../../../lib/auth-session";
@@ -103,6 +104,11 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
   const sourceLanguage: Language = signLanguage === "asl" ? "en" : "vi";
   const camera = useSignCamera(signLanguage, word => addWord(word, true), captureSeconds);
   const [translated, setTranslated] = useState("");
+  const [composed, setComposed] = useState<string | null>(null);
+  const [clearOpen, setClearOpen] = useState(false);
+  const [pendingSignLanguage, setPendingSignLanguage] = useState<SignLanguage | null>(null);
+  const clearCancel = useRef<HTMLButtonElement>(null);
+  const clearReturnFocus = useRef<HTMLElement | null>(null);
   const [translationMessage, setTranslationMessage] = useState("");
   const [translating, setTranslating] = useState(false);
   const translationRequest = useRef<AbortController | null>(null);
@@ -211,16 +217,21 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
     window.speechSynthesis.cancel();
   }, []);
 
-  const clearTranslation = useCallback(() => {
+  const cancelTranslation = useCallback(() => {
     translationRequest.current?.abort();
     translationRequest.current = null;
     setTranslating(false);
-    setTranslated("");
-    setTranslationMessage("");
   }, []);
 
+  const clearTranslation = useCallback(() => {
+    cancelTranslation();
+    setTranslated("");
+    setComposed(null);
+    setTranslationMessage("");
+  }, [cancelTranslation]);
+
   useEffect(() => {
-    const onVisibility = () => { if (document.hidden) { clearTranslation(); stopReading(); } };
+    const onVisibility = () => { if (document.hidden) { cancelTranslation(); stopReading(); } };
     window.addEventListener("pagehide", stopReading);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
@@ -229,7 +240,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
       document.removeEventListener("visibilitychange", onVisibility);
       stopReading();
     };
-  }, [clearTranslation, stopReading]);
+  }, [cancelTranslation, stopReading]);
 
   useEffect(() => {
     if (!moveFocus.current) return;
@@ -268,6 +279,18 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
     conversation.forget();
     clearTranslation();
     setWords(next);
+  }
+
+  function cancelClear() {
+    setClearOpen(false);
+    setPendingSignLanguage(null);
+  }
+
+  function changeSignLanguage(value: SignLanguage) {
+    camera.stop();
+    changeSentence([]);
+    setSpeechError("");
+    setSignLanguage(value);
   }
 
   function addWord(word: string, focusResult = false) {
@@ -328,12 +351,51 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
     if (status === "expired") { clearTranslation(); stopReading(); }
   }, [status, clearTranslation, stopReading]);
 
+  async function composeSentence() {
+    if (!phrase || translating || status === "expired") return;
+    clearTranslation();
+    stopReading();
+    const controller = new AbortController();
+    translationRequest.current = controller;
+    setTranslating(true);
+    const mappedWords = sentence.map(word => dictionarySentence([word], sourceLanguage, "vi"));
+    const fallback = mappedWords.map((word, index) => word ?? `[ASL: ${sentence[index]}]`).join(" ");
+    if (mappedWords.some(word => word === null)) {
+      setComposed(fallback);
+      cancelTranslation();
+      return;
+    }
+    try {
+      const result = await request("/sign-ai/v1/compose", raw => {
+        const value = record(raw);
+        if (typeof value?.text !== "string" || value.text.length > 3000 || typeof value.used_lm !== "boolean") throw new Error("Invalid composition");
+        return { text: value.text.trim(), usedLm: value.used_lm, status: value.status };
+      }, { method: "POST", body: { words: mappedWords }, signal: controller.signal, timeoutMs: 18000 });
+      if (controller.signal.aborted) return;
+      const unavailable = !result.text || result.status === "empty" || result.status === "lm_unavailable";
+      setComposed(unavailable ? fallback : result.text);
+      if (unavailable || !result.usedLm) setTranslationMessage(c("composeFallback"));
+    } catch {
+      if (controller.signal.aborted) return;
+      setComposed(fallback);
+      setTranslationMessage(c("composeFallback"));
+    } finally {
+      if (translationRequest.current === controller) { translationRequest.current = null; setTranslating(false); }
+    }
+  }
+
+  const hasUnmappedGloss = composed !== null && sentence.some(word =>
+    dictionarySentence([word], sourceLanguage, "vi") === null && composed.includes(`[ASL: ${word}]`));
+
   async function translateSentence() {
+    if (hasUnmappedGloss || !composed?.trim() || translating || status === "expired") return;
     if (!translationPrivacySeen.current) {
       if (!window.confirm(c("translatePrivacy"))) return;
       translationPrivacySeen.current = true;
     }
-    clearTranslation();
+    translationRequest.current?.abort();
+    setTranslated("");
+    setTranslationMessage("");
     stopReading();
     const controller = new AbortController();
     translationRequest.current = controller;
@@ -343,16 +405,13 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
         const value = record(raw)?.text;
         if (typeof value !== "string" || !value.trim()) throw new Error("Invalid translation");
         return value;
-      }, {method:"POST", body:{words:sentence, from:sourceLanguage, to:translationLanguage}, signal:controller.signal, timeoutMs:18000});
+      }, {method:"POST", body:{words:composed.trim().split(/\s+/), from:"vi", to:"en"}, signal:controller.signal, timeoutMs:18000});
       if (controller.signal.aborted) return;
       setTranslated(text);
-      speak(text, translationLanguage);
+      speak(text, "en");
     } catch {
       if (controller.signal.aborted) return;
       setTranslationMessage(c("fallback"));
-      const fallback = dictionarySentence(sentence, sourceLanguage, translationLanguage);
-      if (fallback !== null) {setTranslated(fallback); speak(fallback, translationLanguage);}
-      else speakWords(sentence);
     } finally {
       if (translationRequest.current === controller) {translationRequest.current = null; setTranslating(false);}
     }
@@ -480,10 +539,12 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
                                 disabled={requesting || status === "expired" || conversation.saving}
                                 onClick={() => {
                                   if (selected) return;
-                                  camera.stop();
-                                  changeSentence([]);
-                                  setSpeechError("");
-                                  setSignLanguage(value);
+                                  if (sentence.length || composed !== null) {
+                                    clearReturnFocus.current = modeMenuTrigger.current;
+                                    setPendingSignLanguage(value);
+                                    closeModeMenu(false);
+                                    setClearOpen(true);
+                                  } else changeSignLanguage(value);
                                 }}
                               >
                                 {selected && <Check size={15} aria-hidden="true" />}
@@ -512,7 +573,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
                                 onClick={() => {
                                   if (selected) return;
                                   stopReading();
-                                  clearTranslation();
+                                  cancelTranslation();
                                   setTranslationLanguage(value);
                                 }}
                               >
@@ -539,7 +600,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
                                 onClick={() => {
                                   if (selected) return;
                                   stopReading();
-                                  clearTranslation();
+                                  cancelTranslation();
                                   conversation.forget();
                                   setSpeechError("");
                                   setVoiceLanguage(value);
@@ -559,7 +620,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
                         </label>
                       </div>
                     </div>
-                    <p className="camera-language-note">{signLanguage === "asl" && c("aslPrivacy")} {c("translatePrivacy")}</p>
+                    <p className="camera-language-note">{signLanguage === "asl" && c("aslPrivacy")} {c("composePrivacy")} {c("translatePrivacy")}</p>
                   </div>
                 )}
               </div>
@@ -759,7 +820,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
           <div className="camera-sentence">
             <div className="camera-sentence-head">
               <h3>{c("sentenceCount", { count: sentence.length })}</h3>
-              {sentence.length > 0 && <button type="button" className="comm-text-danger" onClick={() => changeSentence([])}>
+              {sentence.length > 0 && <button type="button" className="comm-text-danger" onClick={() => { clearReturnFocus.current = null; setClearOpen(true); }}>
                 <Trash2 size={14} aria-hidden="true" />{c("clearSentence")}</button>}
             </div>
             <div className="camera-chips" lang={sourceLanguage}>
@@ -780,18 +841,40 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
           </div>}
           {speechError && <p className="comm-alert" role="alert">{speechError}</p>}
 
-          {translated && phrase && <p className="camera-translation" lang={translationLanguage} role="status">{translated}</p>}
+          <ModalDialog open={clearOpen} onClose={cancelClear} ariaLabel={c("clearSentence")} initialFocusRef={clearCancel} returnFocusRef={clearReturnFocus}>
+            <h2>{c("clearSentence")}</h2>
+            <p>{c("clearSentenceConfirm")}</p>
+            <div className="camera-result-footer">
+              <button ref={clearCancel} type="button" className="comm-btn comm-btn-outline" onClick={cancelClear}>{c("cancelClearSentence")}</button>
+              <button type="button" className="comm-btn comm-btn-primary" onClick={() => {
+                clearReturnFocus.current = pendingSignLanguage ? modeMenuTrigger.current : resultHeading.current;
+                if (pendingSignLanguage) changeSignLanguage(pendingSignLanguage);
+                else changeSentence([]);
+                cancelClear();
+              }}>{c("confirmClearSentence")}</button>
+            </div>
+          </ModalDialog>
+          {composed !== null && phrase && status !== "expired" && <label className="camera-translation">
+            {c("composedSentence")} {c("editable")}
+            <textarea value={composed} lang="vi" rows={3} maxLength={3000} style={{ display: "block", width: "100%", font: "inherit", color: "inherit", background: "var(--ui-surface)", resize: "vertical" }} onChange={event => {
+              translationRequest.current?.abort(); translationRequest.current = null; setTranslating(false);
+              stopReading(); conversation.forget(); setTranslated(""); setTranslationMessage(""); setComposed(event.currentTarget.value);
+            }} />
+          </label>}
+          {translated && phrase && <p className="camera-translation" lang="en" role="status">{translated}</p>}
+          {hasUnmappedGloss && <p role="status">{c("unmappedAslGloss")}</p>}
           {translationMessage && <p role="status">{translationMessage}</p>}
           <div className="camera-result-footer">
-            <button type="button" className="comm-btn comm-btn-primary camera-footer-primary" disabled={!phrase} onClick={() => translated ? speak(translated, translationLanguage) : speakWords(sentence)}>
+            <button type="button" className="comm-btn comm-btn-primary camera-footer-primary" disabled={!phrase || hasUnmappedGloss || (composed !== null && !composed.trim())} onClick={() => composed !== null ? (voiceLanguage === "en" && translated ? speak(translated, "en") : speak(composed, "vi")) : speakWords(sentence)}>
               <Volume2 size={16} aria-hidden="true" />{c("playSpeech")}</button>
-            <button type="button" className="comm-btn comm-btn-outline" disabled={!phrase || conversation.saving} data-testid="communicate-save-history"
-              onClick={() => void conversation.save(phrase)}>
+            <button type="button" className="comm-btn comm-btn-outline" disabled={!phrase || (composed !== null && !composed.trim()) || conversation.saving} data-testid="communicate-save-history"
+              onClick={() => void conversation.save(composed?.trim() ?? phrase)}>
               <BookmarkCheck size={16} aria-hidden="true" />{conversation.saving ? c("saving") : c("saveConversation")}
             </button>
-            <button type="button" className="comm-btn comm-btn-outline" disabled={!phrase || sentence.length > 40 || translating} onClick={translateSentence}>
+            <button type="button" className="comm-btn comm-btn-outline" disabled={!phrase || sentence.length > 120 || translating} onClick={composeSentence}>
               {translating ? c("translating") : c("translateSentence")}
             </button>
+            {translationLanguage === "en" && composed !== null && <button type="button" className="comm-btn comm-btn-outline" disabled={hasUnmappedGloss || !composed.trim() || composed.trim().split(/\s+/).length > 40 || translating} onClick={translateSentence}>{c("translateComposedSentence")}</button>}
           </div>
         </section>
       </div>
