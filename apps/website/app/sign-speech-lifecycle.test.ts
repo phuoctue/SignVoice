@@ -5,31 +5,34 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { BUILTIN_PALETTES, contrastRatio } from "../lib/themes.ts";
 import * as languages from "../lib/sign-languages.ts";
+import { record } from "../lib/auth-session.ts";
 import * as flow from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/sign-flow.ts";
 
 const { transformSync } = createRequire(import.meta.url)("next/dist/build/swc");
 const compiled = transformSync(readFileSync(new URL("./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/page.tsx", import.meta.url), "utf8"), {
   jsc: { target: "es2022", parser: { syntax: "typescript", tsx: true }, transform: { react: { runtime: "automatic" } } }, module: { type: "commonjs" },
 }).code;
-type Node = { type: unknown; props: { children?: unknown; onClick?: () => unknown; className?: string } };
+type Node = { type: unknown; props: { children?: unknown; onClick?: () => unknown; className?: string; value?: unknown; disabled?: boolean; onChange?: (event: {currentTarget: {value: string}}) => void; open?: boolean; onClose?: () => void } };
 
 function page(cameraOverrides: Record<string, unknown> = {}, storage = new Map<string, string>(), id = "account") {
   const slots: unknown[] = [], effects: (() => void)[] = [];
   let cursor = 0, cancellations = 0;
   let status = "ready";
-  let resolveTranslation: (text: string) => void = () => {};
+  let resolveTranslation: (text: unknown) => void = () => {};
   let translationSignal: AbortSignal | undefined;
   let rejectTranslation = () => {};
   const voices = ["en-US", "vi-VN"].map(lang => ({lang, localService: true}));
   const readings: SpeechSynthesisUtterance[] = [];
   const spoken: string[] = [];
   const events: string[] = [];
+  const calls: {url: string; body: unknown}[] = [];
+  const saved: string[] = [];
   let acceptPrivacy = true;
   const exports = {} as { default: () => Node };
   const jsx = (type: unknown, props: Node["props"]) => ({ type, props });
   const c = (key: string) => key;
   const camera = { step: { phase: "results", seconds: 0 }, phase: "preview", mode: "words", label: "hello", candidates: [], hold: null, changeMode() {}, next() {}, retry() {}, togglePause() {}, ...cameraOverrides };
-  const conversation = { forget() {} };
+  const conversation = { forget() {}, save(text: string) { saved.push(text); } };
   runInNewContext(compiled, { exports, AbortController, Set, Date,
     SpeechSynthesisUtterance: class { text: string; constructor(text: string) { this.text = text; } },
     window: { localStorage: { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) }, sessionStorage: { getItem: () => null, removeItem() {} },
@@ -51,14 +54,17 @@ function page(cameraOverrides: Record<string, unknown> = {}, storage = new Map<s
       if (name.endsWith("/i18n/client")) return { useT: () => c };
       if (name.endsWith("/use-dismiss")) return { useDismiss() {} };
       if (name.endsWith("/use-save-conversation")) return { useSaveConversation: () => conversation };
+      if (name.endsWith("/library-controls")) return { ModalDialog: "modal" };
       if (name === "./sign-flow") return flow;
       if (name === "./use-sign-camera") return { useSignCamera: () => ({ ...camera, status }) };
-      if (name.endsWith("/app-session-guard")) return { useAppAccount: () => ({ id, request: (_url: string, _decode: unknown, options: {signal: AbortSignal}) => {
+      if (name.endsWith("/app-session-guard")) return { useAppAccount: () => ({ id, request: (_url: string, decode: (raw: unknown) => unknown, options: {signal: AbortSignal; body: unknown}) => {
         events.push(_url);
+        calls.push({url: _url, body: options.body});
         translationSignal = options.signal;
-        return new Promise<string>((resolve, reject) => { resolveTranslation = resolve; rejectTranslation = reject; });
+        return new Promise<unknown>((resolve, reject) => { resolveTranslation = resolve; rejectTranslation = reject; }).then(decode);
       } }) };
       if (name.endsWith("/sign-languages")) return languages;
+      if (name.endsWith("/auth-session")) return { record };
       if (name.endsWith("/sign-suggestions")) return { nextSignSuggestions: () => [] };
       if (name.endsWith("/i18n/types")) return { unprefixedPath: (path: string) => path };
       return {};
@@ -78,7 +84,7 @@ function page(cameraOverrides: Record<string, unknown> = {}, storage = new Map<s
   }
   render();
   click("addToSentence");
-  return { render, find, click, spoken, events, readings, voices, reject: () => rejectTranslation(), acceptPrivacy(value: boolean) { acceptPrivacy = value; }, resolve: (text: string) => resolveTranslation(text),
+  return { render, find, click, spoken, events, calls, saved, readings, voices, reject: () => rejectTranslation(), acceptPrivacy(value: boolean) { acceptPrivacy = value; }, resolve: (text: unknown) => resolveTranslation(typeof text === "string" ? {text} : text),
     expire() { status = "expired"; render(); },
     get cancellations() { return cancellations; }, get signal() { return translationSignal; } };
 }
@@ -91,7 +97,7 @@ test("the duration selector saves only for the signed-in account and restores a 
     trigger?.props.onClick?.();
     const select = view.find(view.render(), n => n.type === "select");
     assert.ok(select);
-    const props = select.props as { value: number; children: unknown[]; onChange(event: { target: { value: string } }): void };
+    const props = select.props as unknown as { value: number; children: unknown[]; onChange(event: { target: { value: string } }): void };
     assert.equal(props.children.length, 9);
     return { view, props };
   }
@@ -103,17 +109,17 @@ test("the duration selector saves only for the signed-in account and restores a 
   assert.equal(open("one").props.value, 4.5);
 });
 
-test("translation failure and replay read the Vietnamese fallback with a Vietnamese voice", async () => {
+test("compose failure displays an editable fallback and replay reads it with a Vietnamese voice", async () => {
   const view = page({label: "bạn khỏe không"}, new Map([["signvoice.camera-settings:account", JSON.stringify({voiceLanguage: "en"})]]));
   view.click("playSpeech");
   const pending = view.click("translateSentence");
   view.reject();
   await pending;
-  assert.ok(view.find(view.render(), n => n.props.children === "usingVietnameseVoice"));
+  assert.ok(view.find(view.render(), n => n.props.children === "composeFallback"));
+  assert.equal(view.find(view.render(), n => n.type === "textarea")?.props.value, "bạn khỏe không");
   view.click("playSpeech");
   assert.deepEqual(view.readings.map(r => [r.text, r.lang, r.voice?.lang]), [
     ["how are you", "en-US", "en-US"],
-    ["bạn khỏe không", "vi-VN", "vi-VN"],
     ["bạn khỏe không", "vi-VN", "vi-VN"],
   ]);
 });
@@ -130,28 +136,35 @@ test("English translation uses English even with Vietnamese selected and no Engl
   const view = page({label: "xin chào"}, new Map([["signvoice.camera-settings:account", JSON.stringify({translationLanguage: "en"})]]));
   view.voices.shift();
   const pending = view.click("translateSentence");
-  view.resolve("Hello");
+  view.resolve({text: "Xin chào.", used_lm: true, status: "punctuated"});
   await pending;
+  const translation = view.click("translateComposedSentence");
+  view.resolve("Hello");
+  await translation;
   assert.equal(view.readings[0].lang, "en-US");
   assert.equal(view.readings[0].voice, undefined);
 });
 
-test("first translation discloses privacy before submission with settings closed", async () => {
-  const view = page();
-  assert.deepEqual(view.events, []);
+test("compose does not ask Gemini consent; English translation sends only the edited sentence after consent", async () => {
+  const view = page({}, new Map([["signvoice.camera-settings:account", JSON.stringify({translationLanguage: "en"})]]));
+  const compose = view.click("translateSentence");
+  assert.deepEqual(view.events, ["/sign-ai/v1/compose"]);
+  view.resolve({text: "Xin chào.", used_lm: true, status: "punctuated"});
+  await compose;
+  view.find(view.render(), n => n.type === "textarea")?.props.onChange?.({currentTarget: {value: "Tôi muốn học."}});
   view.acceptPrivacy(false);
-  await view.click("translateSentence");
-  assert.deepEqual(view.events, ["translatePrivacy"]);
-  assert.equal(view.signal, undefined, "cancelling must send no conversation content");
+  await view.click("translateComposedSentence");
+  assert.deepEqual(view.events, ["/sign-ai/v1/compose", "translatePrivacy"]);
+  assert.equal(view.calls.length, 1, "cancelling must send no content to Gemini");
 
   view.acceptPrivacy(true);
-  const first = view.click("translateSentence");
-  assert.deepEqual(view.events, ["translatePrivacy", "translatePrivacy", "/api/v1/sign-translate"]);
+  const first = view.click("translateComposedSentence");
+  assert.deepEqual(JSON.parse(JSON.stringify(view.calls[1])), {url: "/api/v1/sign-translate", body: {words: ["Tôi", "muốn", "học."], from: "vi", to: "en"}});
   view.resolve("Hello");
   await first;
 
-  const next = view.click("translateSentence");
-  assert.deepEqual(view.events, ["translatePrivacy", "translatePrivacy", "/api/v1/sign-translate", "/api/v1/sign-translate"]);
+  const next = view.click("translateComposedSentence");
+  assert.equal(view.events.filter(event => event === "translatePrivacy").length, 2);
   view.resolve("Hello again");
   await next;
 });
@@ -162,6 +175,113 @@ test("session expiry cancels an active sentence utterance", () => {
   assert.deepEqual(view.spoken, ["hello"]);
   view.expire();
   assert.equal(view.cancellations, 1);
+});
+
+test("clear sentence requires confirmation; cancel and Escape preserve it, confirm clears and chips stay instant", () => {
+  const view = page();
+  view.click("addToSentence");
+  const chips = () => view.find(view.render(), n => n.props.className === "camera-chips");
+  const dialog = () => view.find(view.render(), n => n.type === "modal");
+  view.click("clearSentence");
+  assert.equal(dialog()?.props.open, true);
+  view.click("cancelClearSentence");
+  assert.equal(dialog()?.props.open, false);
+  assert.equal((chips()?.props.children as unknown[]).length, 2);
+  view.click("clearSentence");
+  dialog()?.props.onClose?.(); // Shared ModalDialog maps Escape to onClose.
+  assert.equal((chips()?.props.children as unknown[]).length, 2);
+  const chip = view.find(chips(), n => n.type === "button");
+  chip?.props.onClick?.();
+  assert.equal((chips()?.props.children as unknown[]).length, 1);
+  assert.equal(dialog()?.props.open, false);
+  view.click("clearSentence");
+  view.click("confirmClearSentence");
+  assert.equal(view.find(view.render(), n => n.props.children === "noWordsYetPressAddToSentenceToBuild")?.type, "p");
+});
+
+test("the shared clear dialog focuses Cancel, traps Tab, and maps Escape to cancellation with focus restored", () => {
+  const source = readFileSync(new URL("./(app)/app/tu-dien/library-controls.tsx", import.meta.url), "utf8");
+  const code = transformSync(source, {
+    jsc: {target: "es2022", parser: {syntax: "typescript", tsx: true}, transform: {react: {runtime: "automatic"}}}, module: {type: "commonjs"},
+  }).code;
+  let active: ElementStub | null = null, closed = 0;
+  class ElementStub {
+    offsetWidth = 20;
+    focus() { active = this; }
+    hasAttribute() { return false; }
+    getAttribute() { return null; }
+    contains() { return true; }
+    get isConnected() { return true; }
+    querySelectorAll() { return [cancel, confirm]; }
+  }
+  const cancel = new ElementStub(), confirm = new ElementStub(), trigger = new ElementStub();
+  active = trigger;
+  const refs = [new ElementStub(), new ElementStub()];
+  const handlers = new Map<string, (event: {key: string; preventDefault(): void}) => void>();
+  const effects: (() => (() => void))[] = [];
+  const exports = {} as {ModalDialog: (props: Record<string, unknown>) => unknown};
+  runInNewContext(code, {exports, HTMLElement: ElementStub,
+    document: {body: {children: []}, get activeElement() { return active; }, addEventListener: handlers.set.bind(handlers), removeEventListener: handlers.delete.bind(handlers)},
+    require(name: string) {
+      if (name === "react") return {useRef: (initial: unknown) => ({current: refs.length ? refs.shift() : initial}), useEffect: (fn: () => () => void) => effects.push(fn)};
+      if (name === "react-dom") return {createPortal: (node: unknown) => node};
+      if (name === "react/jsx-runtime") return {jsx: () => null, jsxs: () => null};
+      if (name.endsWith("/i18n/client")) return {useT: () => (key: string) => key};
+      return {};
+    },
+  });
+  exports.ModalDialog({open: true, onClose: () => {closed++;}, ariaLabel: "Clear", initialFocusRef: {current: cancel}});
+  const cleanup = effects[0]();
+  assert.equal(active, cancel);
+  active = confirm;
+  handlers.get("keydown")?.({key: "Tab", preventDefault() {}});
+  assert.equal(active, cancel);
+  handlers.get("keydown")?.({key: "Escape", preventDefault() {}});
+  assert.equal(closed, 1);
+  cleanup();
+  assert.equal(active, trigger);
+});
+
+for (const result of [
+  {text: "", used_lm: false, status: "empty"},
+  {text: "Fallback.", used_lm: false, status: "lm_unavailable"},
+  {text: null},
+]) test(`compose ${result.status ?? "invalid response"} always shows fallback`, async () => {
+  const view = page({label: "tôi"});
+  const pending = view.click("translateSentence");
+  view.resolve(result);
+  await pending;
+  assert.equal(view.find(view.render(), n => n.type === "textarea")?.props.value, "tôi");
+  assert.ok(view.find(view.render(), n => n.props.children === "composeFallback"));
+});
+
+test("compose sends the latest ordered tokens; edits drive speech/save and token changes invalidate the result", async () => {
+  const view = page({label: "tôi"});
+  view.click("addToSentence");
+  const pending = view.click("translateSentence");
+  assert.deepEqual(JSON.parse(JSON.stringify(view.calls)), [{url: "/sign-ai/v1/compose", body: {words: ["tôi", "tôi"]}}]);
+  view.resolve({text: "Tôi tôi.", used_lm: true, status: "punctuated"});
+  await pending;
+  assert.equal(view.find(view.render(), n => n.type === "textarea")?.props.value, "Tôi tôi.");
+  view.find(view.render(), n => n.type === "textarea")?.props.onChange?.({currentTarget: {value: "Tôi muốn học."}});
+  view.click("playSpeech");
+  view.click("saveConversation");
+  assert.deepEqual(view.spoken, ["Tôi muốn học."]);
+  assert.deepEqual(view.saved, ["Tôi muốn học."]);
+  view.find(view.render(), n => n.type === "textarea")?.props.onChange?.({currentTarget: {value: "  "}});
+  assert.equal(view.find(view.render(), n => n.type === "button" && JSON.stringify(n.props.children).includes('"playSpeech"'))?.props.disabled, true);
+  view.click("addToSentence");
+  assert.equal(view.find(view.render(), n => n.type === "textarea"), undefined);
+});
+
+test("removing a token aborts compose and ignores its late response", async () => {
+  const view = page();
+  const pending = view.click("translateSentence");
+  view.find(view.find(view.render(), n => n.props.className === "camera-chips"), n => n.type === "button")?.props.onClick?.();
+  assert.equal(view.signal?.aborted, true);
+  view.resolve({text: "Stale.", used_lm: true, status: "punctuated"});
+  await pending;
+  assert.equal(view.find(view.render(), n => n.type === "textarea"), undefined);
 });
 
 test("session expiry aborts a delayed translation and prevents later speech", async () => {
