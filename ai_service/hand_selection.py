@@ -40,7 +40,7 @@ def forearm_distance(body, wrist, aspect):
     return min(distances)
 
 
-def pose_score(pose, aspect, candidates=()):
+def pose_score(pose, aspect):
     p = np.asarray(pose, float)
     if p.ndim != 2 or len(p) < 13 or not np.isfinite(p[[11, 12], :2]).all():
         return 0.
@@ -52,8 +52,7 @@ def pose_score(pose, aspect, candidates=()):
         return 0.
     centrality = np.linalg.norm(shoulders.mean(axis=0) - [aspect / 2, .45])
     face = abs(p[7, 0] - p[8, 0]) * aspect if np.isfinite(p[[7, 8], 0]).all() else 0.
-    matches = sum(size >= .22 * width and wrist_distance(pose, wrist, aspect) <= .35 * width for _, size, wrist in candidates)
-    return (width + face * .5) / (1 + centrality) * (1 + matches)
+    return (width + face * .5) / (1 + centrality)
 
 
 def primary_pose(poses, aspect):
@@ -95,8 +94,8 @@ class HandSelection:
         self.primary = None
         self.challenger = None
 
-    def select_pose(self, poses, candidates, aspect, stamp):
-        ranked = [(p, pose_score(p, aspect, candidates)) for p in poses if pose_score(p, aspect) > 0]
+    def select_pose(self, poses, aspect, stamp):
+        ranked = [(p, pose_score(p, aspect)) for p in poses if pose_score(p, aspect) > 0]
         if not ranked:
             self.challenger = None
             return None
@@ -108,7 +107,7 @@ class HandSelection:
             return np.linalg.norm(a['center'] - b['center']) <= .6 * min(a['width'], b['width']) and .55 <= a['width'] / b['width'] <= 1.8
         if self.primary is not None and stamp - self.primary['seen'] <= 350:
             incumbent = next((p for p, _ in ranked if same(identity(p), self.primary)), None)
-            if incumbent is not None and pose_score(best, aspect, candidates) <= 1.15 * pose_score(incumbent, aspect, candidates):
+            if incumbent is not None and pose_score(best, aspect) <= 1.15 * pose_score(incumbent, aspect):
                 best = incumbent
             if not same(identity(best), self.primary):
                 wins = self.challenger['wins'] + 1 if self.challenger is not None and same(identity(best), self.challenger) else 1
@@ -144,7 +143,7 @@ class HandSelection:
                 continue
             wrist = np.asarray(hand[0], float)[:2] * [aspect, 1]
             candidates.append((i, size, wrist))
-        pose = self.select_pose(poses, candidates, aspect, stamp)
+        pose = self.select_pose(poses, aspect, stamp)
         if pose is None and self.challenger is not None:
             candidates = []
         if pose is not None:
@@ -158,7 +157,13 @@ class HandSelection:
                 distance(pose, c[2]) <= .35 * width or
                 np.min(np.linalg.norm(shoulders - c[2], axis=1)) <= 1.6 * width)]
             candidates = [c for c in candidates if distance(pose, c[2]) == float('inf') or distance(pose, c[2]) <= max(.8 * width, 1.5 * c[1])]
-            candidates = [c for c in candidates if not any(other is not pose and distance(other, c[2]) < .65 * distance(pose, c[2]) and distance(other, c[2]) < .3 * width for other in poses)]
+            def belongs_elsewhere(other, wrist):
+                if other is pose or pose_score(other, aspect) <= 0:
+                    return False
+                other_shoulders = np.asarray(other)[[11, 12], :2] * [aspect, 1]
+                return (wrist_distance(other, wrist, aspect) <= .35 * np.linalg.norm(other_shoulders[0] - other_shoulders[1]) or
+                    (distance(other, wrist) < .65 * distance(pose, wrist) and distance(other, wrist) < .3 * width))
+            candidates = [c for c in candidates if not any(belongs_elsewhere(other, c[2]) for other in poses)]
         else:
             candidates.sort(key=lambda c: -c[1])
             if candidates:
@@ -166,13 +171,16 @@ class HandSelection:
                 candidates = [c for c in candidates if (c[1] >= .55 * size or any(continues(c, t) for t in self.tracks)) and abs(c[2][0] - aspect / 2) <= .6 * aspect and np.linalg.norm(c[2] - wrist) <= max(.45 * aspect, 4 * size)]
         # Legacy Holistic exposes one pose; a multi-face pass prevents its ROI
         # from silently following a smaller person behind the nearest signer.
-        # A face-only detection cannot override hands measured at this pose's wrists.
-        if subject is not None and pose is not None and not any(forearm_distance(pose, c[2], aspect) <= .35 * width for c in candidates):
+        # Compare foreground geometry before hand evidence. A corner or low false
+        # face cannot displace a more central body; face width is half the shoulders.
+        if subject is not None and pose is not None:
             if np.isfinite(np.asarray(pose)[0, :2]).all():
                 nose = np.asarray(pose)[0, :2] * [aspect, 1]
-                if np.linalg.norm(nose - subject[:2]) > max(.12, 1.5 * subject[2]):
+                centrality = np.linalg.norm(subject[:2] - [aspect / 2, .35])
+                face_score = 2 * subject[2] / (1 + centrality)
+                if (face_score > pose_score(pose, aspect) and centrality < np.linalg.norm(nose - [aspect / 2, .35]) and
+                        np.linalg.norm(nose - subject[:2]) > max(.12, 1.5 * subject[2])):
                     candidates = []
-            candidates = [c for c in candidates if c[1] >= .3 * subject[2] and np.linalg.norm(c[2] - subject[:2]) <= 5 * subject[2]]
         candidates.sort(key=lambda c: -c[1])
         available = [t for t in self.tracks if stamp - t['seen'] <= 350]
         current, indices = [], []
@@ -193,7 +201,7 @@ class HandSelection:
                 available = [t for t in available if t is not old]
                 if old['hits'] >= 2 or old['frame'] == self.frame - 1:
                     hits = old['hits'] + 1
-                if hits == 2:
+                if hits >= 2 and old['hits'] == 1 and old['frame'] == self.frame - 1 and old['side'] == side:
                     self.confirmed_previous.append(old['index'])
             if immediate:
                 hits = max(2, hits)

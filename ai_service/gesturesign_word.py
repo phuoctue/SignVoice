@@ -142,10 +142,15 @@ class HolisticDetector:
             previous, previous_slots, previous_stamp = self.pending
             confirmed = previous.copy()
             confirmed[468:489] = confirmed[522:543] = np.nan
+            released = False
             for i in self.selection.confirmed_previous:
+                if not 0 <= i < len(previous_slots) or previous_slots[i] not in [slots[j] for j in indices]:
+                    continue
                 start = previous_slots[i]
                 confirmed[start:start + 21] = previous[start:start + 21]
-            self.confirmed_frame = (confirmed, previous_stamp)
+                released = True
+            if released:
+                self.confirmed_frame = (confirmed, previous_stamp)
         self.pending = (frame.copy(), slots, self.stamp)
         for i, start in enumerate(slots):
             if i not in indices:

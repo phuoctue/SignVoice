@@ -25,6 +25,89 @@ def pose(scale=1., x=.5):
 
 
 class HandSelectionTests(unittest.TestCase):
+    def test_background_wrist_cannot_choose_the_primary_with_foreground_hands_down(self):
+        primary, background = pose(), pose(.252 / .34, .8)
+        primary[[15, 16], :2] = [[.4, .94], [.6, .94]]
+        background[15, :2] = [.8, .45]
+        hands = [moved(.5, .32, -.23)]
+        for primed in (False, True):
+            for bodies in ([primary, background], [background, primary]):
+                selection = HandSelection()
+                if primed:
+                    selection.select([], [primary], stamp=-125)
+                for stamp in (0, 125, 250, 375):
+                    indices, chosen = selection.select(hands, bodies, stamp=stamp)
+                    self.assertIs(chosen, primary)
+                    self.assertEqual(indices, [])
+
+    def test_centered_foreground_face_vetoes_lone_background_pose_even_on_its_wrist(self):
+        background = pose(.252 / .34, .8)
+        background[15, :2] = [.8, .45]
+        selection = HandSelection()
+        for stamp in (0, 125, 250, 375):
+            self.assertEqual(selection.select([moved(.5, .32, -.23)], [background],
+                stamp=stamp, subject=np.array([.5, .25, .2]))[0], [])
+
+    def test_background_wrist_is_rejected_even_where_primary_forearm_crosses_it(self):
+        primary, background = pose(), pose(.252 / .34, .8)
+        primary[13, :2], primary[15, :2] = [.2, .45], [.9, .45]
+        background[15, :2] = [.8, .45]
+        self.assertEqual(HandSelection().select([moved(.5, .32, -.23)], [primary, background])[0], [])
+
+    def test_low_false_face_cannot_suppress_the_centered_primary_wrist_onset(self):
+        primary = pose()
+        primary[0, :2] = [.5, .35]
+        primary[15, :3] = moved(.2)[0]
+        self.assertEqual(HandSelection().select([moved(.2)], [primary],
+            subject=np.array([.52, .78, .36]))[0], [0])
+
+    def test_gap_then_immediate_pose_acceptance_never_releases_a_stale_slot(self):
+        from .gesturesign_word import HolisticDetector
+        detector = HolisticDetector.__new__(HolisticDetector)
+        detector.selection = HandSelection()
+        detector.pending = None
+        primary = pose()
+        hand = moved(.3)
+        frame = np.full((543, 3), np.nan, np.float32)
+        frame[468:489] = hand
+        self.assertFalse(np.isfinite(detector.select_frame(frame, 1, 0, [primary])[468:489]).any())
+        detector.select_frame(np.full_like(frame, np.nan), 1, 125, [primary])
+        primary[15, :3] = hand[0]
+        self.assertTrue(np.isfinite(detector.select_frame(frame, 1, 250, [primary])[468:489]).all())
+        self.assertEqual(detector.selection.confirmed_previous, [])
+        self.assertIsNone(detector.confirmed_frame)
+
+    def test_buffer_release_ignores_out_of_range_or_nonmatching_slots(self):
+        from .gesturesign_word import HolisticDetector
+        detector = HolisticDetector.__new__(HolisticDetector)
+        detector.selection = HandSelection()
+        first = np.full((543, 3), np.nan, np.float32)
+        first[468:489] = moved(.3)
+        second = np.full_like(first, np.nan)
+        second[522:543] = moved(.3)
+        detector.pending = (first, [468], 0)
+        def malformed_confirmation(*args, **kwargs):
+            detector.selection.confirmed_previous = [0, 1]
+            return [0], None
+        with patch.object(detector.selection, 'select', side_effect=malformed_confirmation):
+            detector.select_frame(second, 1, 125)
+        self.assertIsNone(detector.confirmed_frame)
+
+    def test_adjacent_opposite_slots_never_release_each_others_buffer(self):
+        from .gesturesign_word import HolisticDetector
+        detector = HolisticDetector.__new__(HolisticDetector)
+        detector.selection = HandSelection()
+        detector.pending = None
+        first = np.full((543, 3), np.nan, np.float32)
+        first[468:489] = moved(.2)
+        detector.select_frame(first, 1, 0)
+        second = np.full_like(first, np.nan)
+        second[522:543] = moved(.2)
+        primary = pose()
+        primary[16, :3] = moved(.2)[0]
+        self.assertTrue(np.isfinite(detector.select_frame(second, 1, 125, [primary])[522:543]).all())
+        self.assertIsNone(detector.confirmed_frame)
+
     def test_first_primary_wrist_or_forearm_frame_never_waits_for_confirmation(self):
         primary = pose()
         primary[13] = [.2, .68, 0, 1]
@@ -58,6 +141,7 @@ class HandSelectionTests(unittest.TestCase):
         selection = HandSelection()
         self.assertIs(selection.select(hands, [other, primary], stamp=0)[1], primary)
         challenger_hands = [moved(.5, .32)]
+        other[[11, 12]] = pose(1.3, .8)[[11, 12]]
         for i, expected in enumerate([primary, primary, other], 1):
             bodies = [other, primary] if i % 2 else [primary, other]
             self.assertIs(selection.select(challenger_hands, bodies, stamp=i * 125)[1], expected)
@@ -65,11 +149,11 @@ class HandSelectionTests(unittest.TestCase):
         self.assertIs(selection.select(hands, [primary], stamp=0)[1], primary)
         self.assertIsNone(selection.select(hands, [], stamp=125, subject=np.array([.8, .2, .2]))[1])
 
-    def test_matching_wrists_beat_larger_unmatched_pose_on_acquisition(self):
+    def test_foreground_identity_beats_background_wrist_on_acquisition(self):
         primary, other = pose(.65, .8), pose(1., .3)
         hands = [moved(.5, .32)]
         primary[15, :3] = hands[0][0]
-        self.assertIs(HandSelection().select(hands, [other, primary])[1], primary)
+        self.assertIs(HandSelection().select(hands, [other, primary])[1], other)
 
     def test_corner_face_keeps_word_stream_onset_at_zero(self):
         from .gesturesign_stream import WordStream

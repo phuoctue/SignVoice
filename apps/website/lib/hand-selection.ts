@@ -28,14 +28,13 @@ function forearmDistance(body: Landmark[], wrist: number[], aspect: number) {
   return Math.min(...distances);
 }
 
-function poseScore(pose: Landmark[], aspect: number, candidates: Observation[] = []) {
+function poseScore(pose: Landmark[], aspect: number) {
     if (![11, 12].every(i => pose[i] && (pose[i].visibility ?? 1) > .4 && Number.isFinite(pose[i].x + pose[i].y))) return 0;
     const a = xyz(pose[11], aspect), b = xyz(pose[12], aspect);
     const width = Math.hypot(a[0] - b[0], a[1] - b[1]);
     const centrality = Math.hypot((a[0] + b[0]) / 2 - aspect / 2, (a[1] + b[1]) / 2 - .45);
     const face = pose[7] && pose[8] && Number.isFinite(pose[7].x + pose[8].x) ? Math.abs(pose[7].x - pose[8].x) * aspect : 0;
-    const matches = candidates.filter(c => c.size >= .22 * width && wristDistance(pose, c.wrist, aspect) <= .35 * width).length;
-    return width > .06 ? (width + face * .5) / (1 + centrality) * (1 + matches) : 0;
+    return width > .06 ? (width + face * .5) / (1 + centrality) : 0;
 }
 
 export function primaryPose(poses: Landmark[][], aspect: number): Landmark[] | undefined {
@@ -68,8 +67,8 @@ export class HandSelection {
   clearHands() { this.tracks = []; }
   reset() { this.tracks = []; this.frame = 0; this.stamp = -Infinity; this.primary = this.challenger = undefined; }
 
-  private selectPose(poses: Landmark[][], candidates: Observation[], aspect: number, stamp: number) {
-    const ranked = poses.filter(p => poseScore(p, aspect) > 0).sort((a, b) => poseScore(b, aspect, candidates) - poseScore(a, aspect, candidates));
+  private selectPose(poses: Landmark[][], aspect: number, stamp: number) {
+    const ranked = poses.filter(p => poseScore(p, aspect) > 0).sort((a, b) => poseScore(b, aspect) - poseScore(a, aspect));
     let best = ranked[0];
     if (!best) { this.challenger = undefined; return undefined; }
     const identity = (p: Landmark[]): Subject => ({
@@ -80,7 +79,7 @@ export class HandSelection {
     const previous = this.primary;
     if (previous && stamp - previous.seen <= 350) {
       const incumbent = ranked.find(p => same(identity(p), previous));
-      if (incumbent && poseScore(best, aspect, candidates) <= 1.15 * poseScore(incumbent, aspect, candidates)) best = incumbent;
+      if (incumbent && poseScore(best, aspect) <= 1.15 * poseScore(incumbent, aspect)) best = incumbent;
       if (!same(identity(best), previous)) {
         const wins = this.challenger && same(identity(best), this.challenger) ? this.challenger.wins + 1 : 1;
         this.challenger = { ...identity(best), wins };
@@ -106,7 +105,7 @@ export class HandSelection {
       distance(c.wrist.slice(0, 2), t.wrist.slice(0, 2)) <= Math.max(.1, .75 * Math.min(c.size, t.size));
     let candidates = hands.map((hand, index) => ({ index, size: handSize(hand.points, aspect), wrist: hand.points[0] && xyz(hand.points[0], aspect), score: hand.score, side: hand.side }));
     candidates = candidates.filter(c => c.size > 0 && (c.score === undefined || (Number.isFinite(c.score) && c.score >= .6)));
-    const pose = this.selectPose(poses, candidates, aspect, stamp);
+    const pose = this.selectPose(poses, aspect, stamp);
     let width = 0;
     if (!pose && this.challenger) candidates = [];
     if (pose) {
@@ -116,7 +115,13 @@ export class HandSelection {
       // A measured pose wrist can reach beyond the shoulder-only fallback.
       candidates = candidates.filter(c => (c.size >= .22 * width || distanceToWrist(pose, c.wrist) <= .35 * width) && (distanceToWrist(pose, c.wrist) <= .35 * width || shoulders.some(p => Math.hypot(c.wrist[0] - p[0], c.wrist[1] - p[1]) <= 1.6 * width)));
       candidates = candidates.filter(c => distanceToWrist(pose, c.wrist) === Infinity || distanceToWrist(pose, c.wrist) <= Math.max(.8 * width, 1.5 * c.size));
-      candidates = candidates.filter(c => !poses.some(other => other !== pose && distanceToWrist(other, c.wrist) < .65 * distanceToWrist(pose, c.wrist) && distanceToWrist(other, c.wrist) < .3 * width));
+      const belongsElsewhere = (other: Landmark[], wrist: number[]) => {
+        if (other === pose || poseScore(other, aspect) <= 0) return false;
+        const otherWidth = Math.hypot((other[11].x - other[12].x) * aspect, other[11].y - other[12].y);
+        return wristDistance(other, wrist, aspect) <= .35 * otherWidth ||
+          (distanceToWrist(other, wrist) < .65 * distanceToWrist(pose, wrist) && distanceToWrist(other, wrist) < .3 * width);
+      };
+      candidates = candidates.filter(c => !poses.some(other => belongsElsewhere(other, c.wrist)));
     } else {
       candidates.sort((a, b) => b.size - a.size);
       const largest = candidates[0];

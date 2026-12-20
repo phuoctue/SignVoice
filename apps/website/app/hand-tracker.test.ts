@@ -64,9 +64,12 @@ for (const [featureSet, mismatch] of [["hands_pose", false], ["hands_pose_lips",
     holisticResult.leftHandLandmarks = [intruder];
     holisticResult.rightHandLandmarks = [];
     holisticResult.poseLandmarks = [background];
-    assert.equal(frame(250).pose?.[0].x, .5);
-    assert.equal(frame(375).pose?.[0].x, .5);
-    assert.ok(Math.abs((frame(500).pose?.[0].x ?? 0) - .1) < 1e-6);
+    for (const stamp of [250, 375, 500]) {
+      const current = frame(stamp);
+      assert.equal(current.pose?.[0].x, .5);
+      assert.equal(current.hands.length, 0);
+      assert.equal(current.face, null);
+    }
   }
   assert.ok(options.some(o => o.numPoses === 3));
   if (featureSet === "hands_pose") assert.ok(options.some(o => o.numHands === 4));

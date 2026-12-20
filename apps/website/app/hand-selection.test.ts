@@ -13,6 +13,42 @@ function pose(scale = 1, x = .5) {
 }
 const move = (scale = 1, x = 0, y = 0) => hand.map(p => ({ x: .48 + (p.x - .48) * scale + x, y: .68 + (p.y - .68) * scale + y, z: 0 }));
 
+test("a background wrist never chooses the primary while foreground hands are down", () => {
+  const primary = pose(), background = pose(.252 / .34, .8);
+  primary[15] = { x: .4, y: .94, z: 0, visibility: 1 };
+  primary[16] = { x: .6, y: .94, z: 0, visibility: 1 };
+  background[15] = { x: .8, y: .45, z: 0, visibility: 1 };
+  const hands = [{ points: move(.5, .32, -.23) }];
+  for (const primed of [false, true]) {
+    for (const bodies of [[primary, background], [background, primary]]) {
+      const filter = new HandSelection();
+      if (primed) filter.select([], [primary], 1, -125);
+      for (const stamp of [0, 125, 250, 375]) {
+        const result = filter.select(hands, bodies, 1, stamp);
+        assert.equal(result.pose, primary);
+        assert.deepEqual(result.indices, []);
+      }
+    }
+  }
+});
+
+test("a gap then primary wrist acceptance emits only the current hand", () => {
+  const filter = new HandSelection(), primary = pose(), points = move(.3);
+  assert.deepEqual(filter.select([{ points, side: "left" }], [primary], 1, 0).indices, []);
+  assert.deepEqual(filter.select([], [primary], 1, 125).indices, []);
+  primary[15] = { ...points[0], visibility: 1 };
+  assert.deepEqual(filter.select([{ points, side: "left" }], [primary], 1, 250).indices, [0]);
+  assert.deepEqual(filter.select([], [primary], 1, 375).indices, []);
+});
+
+test("a background wrist is rejected where the primary forearm crosses it", () => {
+  const primary = pose(), background = pose(.252 / .34, .8);
+  primary[13] = { x: .2, y: .45, z: 0, visibility: 1 };
+  primary[15] = { x: .9, y: .45, z: 0, visibility: 1 };
+  background[15] = { x: .8, y: .45, z: 0, visibility: 1 };
+  assert.deepEqual(new HandSelection().select([{ points: move(.5, .32, -.23) }], [primary, background], 1, 0).indices, []);
+});
+
 test("the first primary wrist or forearm observation is immediate even for a small hand", () => {
   const primary = pose();
   primary[13] = { x: .2, y: .68, z: 0, visibility: 1 };
@@ -28,12 +64,13 @@ test("the only large plausible hand is immediate without pose; a small hand stil
   assert.deepEqual(new HandSelection().select([{ points: move(.2) }], [], 1, 0).indices, []);
 });
 
-test("pose wrist evidence and three consecutive wins stabilize primary identity", () => {
+test("foreground geometry and three consecutive wins stabilize primary identity", () => {
   const primary = pose(.7, .3), other = pose(.7, .8), filter = new HandSelection();
   const current = [{ points: move(.5, -.18) }], challenger = [{ points: move(.5, .32) }];
   primary[15] = { ...current[0].points[0], visibility: 1 };
   other[15] = { ...challenger[0].points[0], visibility: 1 };
   assert.equal(filter.select(current, [other, primary], 1, 0).pose, primary);
+  [other[11], other[12]] = [pose(1.3, .8)[11], pose(1.3, .8)[12]];
   for (const [i, expected] of [primary, primary, other].entries()) {
     assert.equal(filter.select(challenger, i % 2 ? [primary, other] : [other, primary], 1, (i + 1) * 125).pose, expected);
   }
@@ -42,10 +79,10 @@ test("pose wrist evidence and three consecutive wins stabilize primary identity"
   assert.equal(filter.select(current, [], 1, 125).pose, undefined);
 });
 
-test("matching wrists beat a larger unmatched pose when acquiring the signer", () => {
+test("foreground identity beats a background wrist when acquiring the signer", () => {
   const primary = pose(.65, .8), other = pose(1, .3), hands = [{ points: move(.5, .32) }];
   primary[15] = { ...hands[0].points[0], visibility: 1 };
-  assert.equal(new HandSelection().select(hands, [other, primary], 1, 0).pose, primary);
+  assert.equal(new HandSelection().select(hands, [other, primary], 1, 0).pose, other);
 });
 
 test("adjacent confirmed same-side observation survives changing extent but not opposite side", () => {
