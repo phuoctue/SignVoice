@@ -2,6 +2,7 @@
 import time
 import numpy as np
 from .model_runtime import OpenCVHandMotion
+from .hand_selection import HandSelection
 
 class ResilientHandLandmarker:
     """Keep VIDEO observations; merge distinct IMAGE detections on loss of a hand."""
@@ -14,6 +15,7 @@ class ResilientHandLandmarker:
         # Offline/training extraction retains the original exhaustive search.
         self.realtime_budget=False;self.retry_failures=0
         self.last_timing={}
+        self.selection=HandSelection()
     def __enter__(self):
         from mediapipe.tasks import python
         from mediapipe.tasks.python import vision
@@ -167,6 +169,8 @@ class ResilientHandLandmarker:
         result=self.detector.detect_for_video(image,timestamp_ms)
         primary_done=time.perf_counter()
         result=self._retry(image,result,timestamp_ms)
+        height,width=image.numpy_view().shape[:2]
+        result=self.selection.result(result,width,height,timestamp_ms)
         if self.motion:self.motion.observe(result.hand_landmarks or [])
         self.last_timing={'flow_ms':1000*(motion_done-started),
                           'primary_ms':1000*(primary_done-motion_done),

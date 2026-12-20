@@ -1,0 +1,154 @@
+import json
+from pathlib import Path
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock, patch
+
+import numpy as np
+
+from .hand_selection import HandSelection, hand_size, primary_face, primary_pose
+
+
+FIXTURE = json.loads((Path(__file__).parents[1] / 'apps/website/lib/sign-practice/__fixtures__/hand-selection.json').read_text())
+HAND = np.array(FIXTURE['hand'])
+
+
+def moved(scale=1., x=0., y=0.):
+    return (HAND - HAND[0]) * scale + HAND[0] + [x, y, 0]
+
+
+def pose(scale=1., x=.5):
+    p = np.tile([x, .45, 0, 1.], (33, 1))
+    p[11] = [x - .17 * scale, .5, 0, 1]
+    p[12] = [x + .17 * scale, .5, 0, 1]
+    return p
+
+
+class HandSelectionTests(unittest.TestCase):
+    def test_word_window_releases_first_frame_only_after_confirmation(self):
+        from .gesturesign_stream import WordStream
+        from .gesturesign_word import HolisticDetector
+        detector = HolisticDetector.__new__(HolisticDetector)
+        detector.selection = HandSelection()
+        detector.face_model = Mock()
+        detector.face_model.process.return_value.detections = []
+        detector.model = Mock()
+        detector.model.process.return_value = SimpleNamespace(face_landmarks=None, pose_landmarks=None,
+            left_hand_landmarks=SimpleNamespace(landmark=[SimpleNamespace(x=x, y=y, z=z) for x, y, z in HAND]), right_hand_landmarks=None)
+        with patch('ai_service.gesturesign_stream.HolisticDetector', return_value=detector), patch('ai_service.gesturesign_stream.WordRecognizer') as model:
+            model.return_value.recognize.return_value = dict(candidates=[dict(label='test', score=.9)])
+            stream = WordStream('unused')
+            stream.reset(explicit=True)
+            for i in range(8):
+                result = stream.process(dict(timestamp_ms=i * 125, sequence=i), np.zeros((480, 640, 3), np.uint8))
+                self.assertEqual(result['hands'], int(i > 0))
+            self.assertEqual(list(stream.timestamps), list(range(0, 1000, 125)))
+            self.assertTrue(np.isfinite(stream.frames[0][468:489]).all())
+            self.assertEqual(stream.end_segment()['confirmed'], 'test')
+            model.return_value.recognize.assert_called_once()
+
+    def test_foreground_pose_wrist_gate_even_when_other_person_pose_is_missing(self):
+        primary = pose()
+        primary[15] = [.45, .95, 0, .2]
+        primary[16] = [.65, .95, 0, .2]
+        selection = HandSelection()
+        for stamp in (0, 33):
+            self.assertEqual(selection.select([moved(.4, -.35, -.3)], [primary], stamp=stamp)[0], [])
+
+    def test_largest_central_face_rejects_holistic_pose_of_background_person(self):
+        def face(x, width):
+            return SimpleNamespace(location_data=SimpleNamespace(relative_bounding_box=SimpleNamespace(
+                xmin=x, ymin=.1, width=width, height=width)))
+        subject = primary_face([face(.05, .08), face(.4, .2)], 1.)
+        self.assertAlmostEqual(subject[0], .5)
+        selection = HandSelection()
+        background = pose(.5, .1)
+        background[0, :2] = [.1, .15]
+        for stamp in (0, 125):
+            self.assertEqual(selection.select([HAND], [background], stamp=stamp, subject=subject)[0], [])
+
+    def test_holistic_masks_unconfirmed_hands_and_resets_between_clients(self):
+        from .gesturesign_word import HolisticDetector
+        detector = HolisticDetector.__new__(HolisticDetector)
+        detector.selection = HandSelection()
+        detector.stamp = 0
+        detector.face_model = Mock()
+        detector.face_model.process.return_value.detections = []
+        detector.model = Mock()
+        detector.model.process.return_value = SimpleNamespace(face_landmarks=None, pose_landmarks=None,
+            left_hand_landmarks=SimpleNamespace(landmark=[SimpleNamespace(x=x, y=y, z=z) for x, y, z in HAND]), right_hand_landmarks=None)
+        detector.reset()
+        image = np.zeros((480, 640, 3), np.uint8)
+        self.assertFalse(np.isfinite(detector.detect(image, 0)[468:489]).any())
+        self.assertTrue(np.isfinite(detector.detect(image, 125)[468:489]).all())
+        self.assertEqual(detector.confirmed_frame[1], 0)
+        self.assertTrue(np.isfinite(detector.confirmed_frame[0][468:489]).all())
+        detector.reset()
+        self.assertFalse(np.isfinite(detector.detect(image, 250)[468:489]).any())
+        detector.close()
+        detector.face_model.close.assert_called_once()
+
+    def test_reachable_intruder_belongs_to_other_pose_wrist(self):
+        primary, background = pose(), pose(.5, .12)
+        primary[15] = [.48, .68, 0, 1]
+        background[15] = [.12, .4, 0, 1]
+        hands = [HAND, moved(.5, -.36, -.28)]
+        selection = HandSelection()
+        selection.select(hands, [primary, background], stamp=0)
+        self.assertEqual(selection.select(hands, [primary, background], stamp=33)[0], [0])
+
+    def test_primary_signer_and_small_corner_intruder(self):
+        primary, background = pose(), pose(.45, .1)
+        self.assertIs(primary_pose([background, primary], 4 / 3), primary)
+        selection = HandSelection()
+        hands = [moved(.15, -.39, -.3), HAND]
+        self.assertEqual(selection.select(hands, [background, primary], 4 / 3, 0)[0], [])
+        self.assertEqual(selection.select(hands, [background, primary], 4 / 3, 33)[0], [1])
+
+    def test_geometry_and_handedness(self):
+        self.assertGreater(hand_size(HAND, 1), 0)
+        impossible = HAND.copy()
+        impossible[8, 0] = 20
+        for points in [HAND[:20], np.tile(HAND[0], (21, 1)), impossible, HAND * float('nan')]:
+            self.assertEqual(hand_size(points, 1), 0)
+        selection = HandSelection()
+        for stamp in (0, 33):
+            self.assertEqual(selection.select([HAND], stamp=stamp, scores=[.3])[0], [])
+
+    def test_two_hands_motion_order_and_occlusion(self):
+        selection = HandSelection()
+        hands = [moved(1, -.2), moved(.7, .2)]
+        selection.select(hands, [pose()], stamp=0)
+        self.assertEqual(len(selection.select(hands, [pose()], stamp=125)[0]), 2)
+        self.assertEqual(len(selection.select(hands[::-1], [pose()], stamp=250)[0]), 2)
+        self.assertEqual(selection.select([], [pose()], stamp=375)[0], [])
+        self.assertEqual(len(selection.select(hands, [pose()], stamp=500)[0]), 2)
+
+    def test_consecutive_confirmation_jump_and_reset(self):
+        selection = HandSelection()
+        hands = [moved(.5)]
+        selection.select(hands, stamp=0)
+        selection.select([], stamp=33)
+        self.assertEqual(selection.select(hands, stamp=66)[0], [])
+        self.assertEqual(selection.select(hands, stamp=99)[0], [0])
+        self.assertEqual(selection.select([moved(.25, -.4, -.4)], stamp=132)[0], [])
+        self.assertEqual(selection.select(hands, stamp=165)[0], [0])
+        self.assertEqual(selection.select(hands, stamp=1000)[0], [])
+        selection.reset()
+        self.assertEqual(selection.select(hands, stamp=1010)[0], [])
+
+    def test_fallback_and_aligned_result_arrays(self):
+        selection = HandSelection()
+        hands = [HAND, moved(.7, .25), moved(.3, -.4, -.4)]
+        result = SimpleNamespace(hand_landmarks=[[SimpleNamespace(x=x, y=y, z=z) for x, y, z in h] for h in hands],
+            handedness=[[SimpleNamespace(score=.95)] for _ in hands], hand_world_landmarks=hands)
+        self.assertEqual(len(selection.result(result, 640, 640, 0).hand_landmarks), 0)
+        filtered = selection.result(result, 640, 640, 33)
+        self.assertEqual(len(filtered.hand_landmarks), 2)
+        self.assertEqual(len(filtered.handedness), 2)
+        self.assertEqual(len(filtered.hand_world_landmarks), 2)
+        self.assertEqual(len(result.hand_landmarks), 3)
+
+
+if __name__ == '__main__':
+    unittest.main()

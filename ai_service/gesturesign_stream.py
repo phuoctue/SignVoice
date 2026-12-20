@@ -5,6 +5,7 @@ import time
 import numpy as np
 
 from .gesturesign_word import HolisticDetector, WordRecognizer
+from .hand_selection import HandSelection
 
 
 class WordStream:
@@ -14,7 +15,11 @@ class WordStream:
         self.reset()
 
     def reset(self, explicit=False):
-        self.detector.model.reset()
+        self.detector.reset()
+        self.observation_selection = HandSelection()
+        self.primary_pose = None
+        self.pose_stamp = -float('inf')
+        self.aspect = 1.
         self.explicit = explicit
         self.frames = deque(maxlen=49 if explicit else 25)
         self.timestamps = deque(maxlen=self.frames.maxlen)
@@ -63,7 +68,31 @@ class WordStream:
         if self.next_sample <= stamp:
             self.next_sample = stamp + 125  # Skip missed slots instead of catching up in a burst.
         if frame is None:
-            frame = self.detector.detect(image)
+            if image is not None:
+                self.aspect = image.shape[1] / image.shape[0]
+            frame = self.detector.detect(image, stamp)
+            self.primary_pose = frame[489:522].copy()
+            self.pose_stamp = stamp
+            confirmed = self.detector.confirmed_frame
+            # Release a buffered first observation only once its track is confirmed.
+            if isinstance(confirmed, tuple) and not self.cooldown:
+                previous, previous_stamp = confirmed
+                if self.timestamps and self.timestamps[-1] == previous_stamp:
+                    for start in (468, 522):
+                        if np.isfinite(previous[start:start + 21]).all():
+                            self.frames[-1][start:start + 21] = previous[start:start + 21]
+                elif not self.frames:
+                    self.frames.append(previous)
+                    self.timestamps.append(previous_stamp)
+        else:
+            frame = frame.copy()
+            slots = [start for start in (468, 522) if np.isfinite(frame[start:start + 21]).all()]
+            poses = [self.primary_pose] if self.primary_pose is not None and 0 <= stamp - self.pose_stamp <= 350 else []
+            indices, _ = self.observation_selection.select([frame[start:start + 21] for start in slots], poses,
+                self.aspect, stamp)
+            for i, start in enumerate(slots):
+                if i not in indices:
+                    frame[start:start + 21] = np.nan
         holistic_ms = 1000 * (time.perf_counter() - started)
         hands = int(np.isfinite(frame[[468, 522], 0]).sum())
         result.update(hands=hands, landmarks=[frame[start:start + 21, :2].tolist()

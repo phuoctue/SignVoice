@@ -1,0 +1,221 @@
+"""Read-only public clip/composite gate; prints metrics, never saves camera images."""
+import argparse
+import json
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from .gesturesign_word import HolisticDetector, WordRecognizer, normalize_label
+
+
+def samples(path):
+    capture = cv2.VideoCapture(str(path))
+    rate = capture.get(cv2.CAP_PROP_FPS)
+    index, due = 0, 0.
+    try:
+        while rate > 0:
+            ok, image = capture.read()
+            if not ok:
+                break
+            stamp = index * 1000 / rate
+            index += 1
+            if stamp + .001 < due:
+                continue
+            due += 125
+            h, w = image.shape[:2]
+            image = cv2.resize(image, (round(w * min(1., 640 / max(w, h))), round(h * min(1., 640 / max(w, h)))))
+            yield stamp, image
+    finally:
+        capture.release()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--toolkit', required=True, type=Path)
+    parser.add_argument('--model', required=True, type=Path)
+    parser.add_argument('--raw', action='store_true', help='Bypass selection for the before measurement')
+    parser.add_argument('--confidence', type=float, default=.5)
+    parser.add_argument('--tasks', action='store_true', help='Measure the browser Tasks models through their Python API')
+    parser.add_argument('--cache', type=Path, help='Cache public detector landmarks for deterministic calibration')
+    parser.add_argument('--hands', type=int, choices=(2, 4), default=4)
+    parser.add_argument('--indices', type=int, nargs='+', help='Focused calibration using public sample indices')
+    args = parser.parse_args()
+    cv2.setNumThreads(1)
+    clips = json.loads((args.toolkit / 'tools/bench_live_results.json').read_text(encoding='utf-8'))
+    public = (args.toolkit / 'samples_small').resolve()
+    if any(not Path(clip['video']).resolve().is_relative_to(public) for clip in clips):
+        raise ValueError('Refusing non-public video')
+    recognizer = None if args.tasks else WordRecognizer(args.model)
+    # Construct the baseline graph explicitly so the same script measures either revision.
+    import mediapipe as mp
+    clock = 0
+    last_poses = []
+    last_hands, last_scores = [], []
+    if args.tasks:
+        from mediapipe.tasks import python
+        from mediapipe.tasks.python import vision
+        from .hand_selection import HandSelection
+        assets = Path(__file__).parents[1] / 'apps/website/public/sign-practice'
+        hand = vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(
+            base_options=python.BaseOptions(model_asset_path=str(assets / 'hand_landmarker.task')),
+            running_mode=vision.RunningMode.VIDEO, num_hands=args.hands,
+            min_hand_detection_confidence=args.confidence, min_hand_presence_confidence=args.confidence,
+            min_tracking_confidence=args.confidence))
+        pose = vision.PoseLandmarker.create_from_options(vision.PoseLandmarkerOptions(
+            base_options=python.BaseOptions(model_asset_path=str(assets / 'pose_landmarker_lite.task')),
+            running_mode=vision.RunningMode.VIDEO, num_poses=3))
+        selection = HandSelection()
+    else:
+        detector = HolisticDetector()
+        detector.model.close()
+        detector.model = mp.solutions.holistic.Holistic(static_image_mode=False, model_complexity=1,
+            smooth_landmarks=True, enable_segmentation=False, refine_face_landmarks=False,
+            min_detection_confidence=args.confidence, min_tracking_confidence=args.confidence)
+    def reset():
+        if args.tasks:
+            selection.reset()
+            return
+        detector.model.reset()
+        if hasattr(detector, 'selection'):
+            detector.selection.reset()
+    def detect(image, stamp):
+        nonlocal clock, last_poses, last_hands, last_scores
+        if args.tasks:
+            clock += 125
+            pixels = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+            result = hand.detect_for_video(pixels, clock)
+            bodies = pose.detect_for_video(pixels, clock)
+            poses = [[[p.x, p.y, p.z, p.visibility] for p in body] for body in bodies.pose_landmarks]
+            last_poses = np.full((3, 33, 4), np.nan)
+            last_hands = np.full((4, 21, 3), np.nan)
+            last_scores = np.full(4, np.nan)
+            for i, p in enumerate(poses):
+                last_poses[i] = p
+            for i, h in enumerate(result.hand_landmarks):
+                last_hands[i] = [[p.x, p.y, p.z] for p in h]
+                last_scores[i] = result.handedness[i][0].score
+            indices = list(range(len(result.hand_landmarks))) if args.raw else selection.select(
+                [[[p.x, p.y, p.z] for p in h] for h in result.hand_landmarks], poses,
+                image.shape[1] / image.shape[0], clock, [c[0].score for c in result.handedness])[0]
+            frame = np.full((543, 3), np.nan, np.float32)
+            for start, index in zip((468, 522), indices[:2]):
+                frame[start:start + 21] = [[p.x, p.y, p.z] for p in result.hand_landmarks[index]]
+            if poses:
+                frame[:11] = np.array(poses[0])[:11, :3]
+            return frame
+        if not args.raw:
+            return detector.detect(image, stamp)
+        result = detector.model.process(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+        last_poses = np.array([[p.x, p.y, p.z, p.visibility] for p in result.pose_landmarks.landmark]) if result.pose_landmarks else np.full((33, 4), np.nan)
+        frame = np.full((543, 3), np.nan, np.float32)
+        for part, start, count in [(result.face_landmarks, 0, 468), (result.left_hand_landmarks, 468, 21),
+                                   (result.pose_landmarks, 489, 33), (result.right_hand_landmarks, 522, 21)]:
+            if part is not None:
+                frame[start:start + count] = [[p.x, p.y, p.z] for p in part.landmark[:count]]
+        return frame
+    totals = dict(clips=0, top1=0, top3=0, composite_top1=0, composite_top3=0,
+                  clean_frames=0, clean_hands=0, composite_frames=0, wrong_person_hands=0,
+                  clutter_frames=0, false_hands=0)
+    # Face-only crops and flat/geometric objects have no true hands by construction.
+    clutter = []
+    empty = np.full((480, 640, 3), 150, np.uint8)
+    cv2.rectangle(empty, (400, 160), (540, 479), (60, 90, 130), -1)
+    cv2.rectangle(empty, (70, 80), (230, 240), (230, 180, 130), -1)
+    cv2.line(empty, (0, 370), (640, 370), (80, 80, 80), 3)
+    clutter.append(empty)
+    objects = empty.copy()
+    cv2.rectangle(objects, (90, 140), (240, 400), (50, 110, 190), -1)
+    for i in range(5):
+        cv2.ellipse(objects, (310 + i * 45, 220), (16, 90 - i * 9), 0, 0, 360, (90, 145, 210), -1)
+    clutter.append(objects)
+    for i, clip in enumerate(clips):
+        if args.indices and i not in args.indices:
+            continue
+        path = Path(clip['video']).resolve()
+        assert path.is_relative_to(public), 'Refusing non-public video'
+        source = list(samples(path))
+        other = list(samples(Path(clips[(i + 7) % len(clips)]['video'])))
+        row = dict(word=normalize_label(clip['word']), frames=len(source))
+        for composite in (False, True):
+            reset()
+            frames, stamps, cached_poses, cached_hands, cached_scores = [], [], [], [], []
+            wrong = 0
+            best_face, face_distance = None, float('inf')
+            for at, (stamp, image) in enumerate(source):
+                if composite:
+                    # Full foreground clip in a central tile, second signer at half its scale.
+                    # The corner tile also occludes the left quarter, exercising brief occlusion.
+                    h, w = image.shape[:2]
+                    canvas = np.full((h, w * 3 // 2, 3), 24, np.uint8)
+                    canvas[:, w // 4:w // 4 + w] = image
+                    secondary = cv2.resize(other[at % len(other)][1], (w // 2, h // 2))
+                    canvas[:h // 2, :w // 2] = secondary
+                    image = canvas
+                frame = detect(image, stamp)
+                if not args.tasks and not args.raw and detector.confirmed_frame is not None and frames:
+                    previous, _ = detector.confirmed_frame
+                    for start in (468, 522):
+                        if np.isfinite(previous[start:start + 21]).all():
+                            frames[-1][start:start + 21] = previous[start:start + 21]
+                frames.append(frame)
+                stamps.append(stamp)
+                cached_poses.append(last_poses)
+                cached_hands.append(last_hands)
+                cached_scores.append(last_scores)
+                hands = [frame[start:start + 21] for start in (468, 522) if np.isfinite(frame[start, 0])]
+                prefix = 'composite' if composite else 'clean'
+                totals[prefix + '_frames'] += 1
+                if composite:
+                    # Count only wrists inside the exclusive background tile; ambiguous overlap is excluded.
+                    wrong += sum(int(hand[0, 0] < 1 / 6 and hand[0, 1] < .5) for hand in hands)
+                else:
+                    totals['clean_hands'] += len(hands)
+                    raw_frame = detector.pending[0] if not args.tasks and not args.raw else frame
+                    center_distance = abs(at - len(source) // 2)
+                    if center_distance < face_distance and np.isfinite(raw_frame[:11 if args.tasks else 468]).all():
+                        face = raw_frame[:11 if args.tasks else 468, :2]
+                        lo = np.maximum(0, face.min(axis=0) * [image.shape[1], image.shape[0]] - 3).astype(int)
+                        hi = np.minimum([image.shape[1], image.shape[0]], face.max(axis=0) * [image.shape[1], image.shape[0]] + 3).astype(int)
+                        crop = image[lo[1]:hi[1], lo[0]:hi[0]]
+                        raw_hands = [raw_frame[start:start + 21, :2] * [image.shape[1], image.shape[0]] for start in (468, 522) if np.isfinite(raw_frame[start, 0])]
+                        overlaps = any(np.all(h.max(axis=0) >= lo) and np.all(h.min(axis=0) <= hi) for h in raw_hands)
+                        if crop.size and not overlaps:
+                            best_face, face_distance = cv2.resize(crop, (320, 320)), center_distance
+            if not composite and best_face is not None:
+                clutter.append(best_face)
+            try:
+                top = recognizer.recognize(frames, stamps)['candidates'] if recognizer else []
+            except ValueError:
+                top = []
+            key = 'composite_' if composite else ''
+            totals[key + 'top1'] += int(bool(top) and top[0]['label'] == row['word'])
+            totals[key + 'top3'] += int(any(c['label'] == row['word'] for c in top))
+            row[key + 'top'] = [c['label'] for c in top]
+            row[key + 'wrong_person_hands'] = int(wrong)
+            if args.cache and (args.tasks or args.raw):
+                args.cache.mkdir(parents=True, exist_ok=True)
+                np.savez_compressed(args.cache / f'{i}-{int(composite)}.npz', frames=frames, stamps=stamps,
+                    poses=cached_poses, hands=cached_hands, scores=cached_scores,
+                    aspect=image.shape[1] / image.shape[0], word=row['word'])
+            totals['wrong_person_hands'] += wrong
+        totals['clips'] += 1
+        print(json.dumps(row, ensure_ascii=False), flush=True)
+    for image in clutter:
+        reset()
+        for index in range(4):
+            frame = detect(image, index * 125)
+            totals['clutter_frames'] += 1
+            totals['false_hands'] += int(np.isfinite(frame[[468, 522], 0]).sum())
+    if args.tasks:
+        hand.close()
+        pose.close()
+    else:
+        detector.close()
+    totals['wrong_person_per_100'] = 100 * totals['wrong_person_hands'] / max(1, totals['composite_frames'])
+    totals['false_per_100'] = 100 * totals['false_hands'] / max(1, totals['clutter_frames'])
+    print(json.dumps(dict(summary=totals), default=int), flush=True)
+
+
+if __name__ == '__main__':
+    main()
