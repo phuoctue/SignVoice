@@ -12,11 +12,11 @@ class GestureSignTests(unittest.TestCase):
     def test_packaged_labels_match_app_vocabulary(self):
         root = Path(__file__).resolve().parents[1]
         model = root / 'ai_service/models/gesturesign_208/model200_labels.json'
-        if not model.is_file():
-            self.skipTest('GestureSign model not packaged on this checkout')
         labels = json.loads(model.read_text(encoding='utf-8'))['words']
         app = json.loads((root / 'backend/src/config/demo-vocab.json').read_text(encoding='utf-8'))
         self.assertEqual(len(labels), 208)
+        self.assertIn("con mèo", labels)
+        self.assertNotIn("mèo", labels)
         self.assertEqual([normalize_label(word) for word in labels], app)
 
     def test_empty_sequence_is_clear_error(self):
@@ -42,24 +42,9 @@ class GestureSignTests(unittest.TestCase):
         self.assertEqual(output.dtype, np.float32)
         self.assertTrue(np.isfinite(output).all())
 
-    def test_flag_off_keeps_original_sessions_for_every_mode(self):
+    def test_only_words_use_the_gesturesign_pool(self):
         from ai_service.engine import Engine
-        from ai_service.gesturesign_session import enabled
-        with patch.dict('os.environ', {'AI_WORD_GESTURESIGN': '0'}):
-            engine = Engine.__new__(Engine)
-            engine.gesturesign = enabled()
-            with patch('ai_service.engine.VideoSession') as legacy:
-                for mode in ('words', 'letters', 'digits', 'all'):
-                    engine.session(mode)
-                    legacy.assert_called_with(engine, mode, False)
-
-    def test_flag_defaults_to_new_word_path_only(self):
-        from ai_service.engine import Engine
-        from ai_service.gesturesign_session import enabled
-        with patch.dict('os.environ', {}, clear=True):
-            self.assertTrue(enabled())
         engine = Engine.__new__(Engine)
-        engine.gesturesign = True
         from unittest.mock import Mock
         engine.word_sessions = Mock()
         with patch('ai_service.engine.VideoSession') as legacy:
@@ -82,11 +67,16 @@ class GestureSignTests(unittest.TestCase):
             pool.close()
             first.shutdown.assert_called_once_with()
 
-    def test_invalid_flag_is_rejected(self):
-        from ai_service.gesturesign_session import enabled
-        with patch.dict('os.environ', {'AI_WORD_GESTURESIGN': 'maybe'}):
-            with self.assertRaises(ValueError):
-                enabled()
+    def test_glyph_modes_exclude_word_templates(self):
+        from ai_service.model_runtime import HybridRecognizer
+        rec = HybridRecognizer.__new__(HybridRecognizer)
+        rec.labels = ['a', '1', 'con mèo']
+        for mode, expected in [('all', [True, True, False]), ('letters', [True, False, False]),
+                               ('digits', [False, True, False])]:
+            rec.set_mode(mode)
+            self.assertEqual(rec.active.tolist(), expected)
+        with self.assertRaises(ValueError):
+            rec.set_mode('words')
 
     def test_worker_close_does_not_block_on_a_queued_response(self):
         import queue
@@ -193,7 +183,7 @@ class GestureSignTests(unittest.TestCase):
         from starlette.websockets import WebSocketDisconnect
         from ai_service.server import app
         session = SimpleNamespace(worker=SimpleNamespace(on_update=None), close=lambda: None)
-        with patch.dict('os.environ', {'AI_MAX_SESSIONS': '1', 'AI_SERVICE_TOKEN': ''}), patch('ai_service.engine.Engine') as engine, patch('ai_service.model_selection.resolve_selection', return_value={'model_dir': 'unused'}):
+        with patch.dict('os.environ', {'AI_MAX_SESSIONS': '1', 'AI_SERVICE_TOKEN': ''}), patch('ai_service.engine.Engine') as engine:
             engine.return_value.info.return_value = {'ready': True}
             engine.return_value.session.return_value = session
             with TestClient(app) as client:

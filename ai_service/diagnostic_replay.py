@@ -25,10 +25,8 @@ def plain(value):
 def identity(engine, mode):
     files = ('model_runtime.py', 'recognition_worker.py', 'diagnostic_replay.py', 'engine.py')
     config = plain(engine.base.config)
-    policy = plain(engine.base.word_head.policy)
-    ensemble = None if engine.ensemble is None else plain(engine.ensemble.policy)
     return dict(mode=mode, manifest_sha256=engine.manifest_sha256,
-        model_hashes=config['sha256'], policy=policy, ensemble=ensemble,
+        model_hashes=config['sha256'],
         config_sha256=hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest(),
         code_sha256={f: hashlib.sha256(Path(__file__).with_name(f).read_bytes()).hexdigest() for f in files})
 
@@ -37,7 +35,7 @@ def decision_state(session):
     """Observe existing state; do not duplicate/replace the decision algorithm."""
     d = session.decision
     fields = ('candidate', 'since', 'confirmed', 'last_good', 'latch_until', 'last_time',
-              'minimum', 'margin', 'dynamic_minimum', 'dynamic_margin', 'static_dwell', 'word_policy')
+              'minimum', 'margin', 'dynamic_minimum', 'dynamic_margin', 'static_dwell')
     result = {key: getattr(d, key) for key in fields if hasattr(d, key)}
     result['runtime_diagnostics'] = getattr(d, 'last_diagnostics', None)
     # This pinned runtime may not expose rejection reasons. Keep that explicit;
@@ -66,10 +64,7 @@ class WorkerJournal:
                     for i, (p, w, t, c) in enumerate(batch)],
             output=session.output, scores=session.decision.smoothed,
             events=session.events, worker_batch_ms=batch_ms, observation_overruns=overruns,
-            decision=decision_state(session),
-            window=getattr(session.recognizer.word_head, 'last_diagnostics', {})))
-        if prediction_at is not None:
-            record['prediction_scheduler']='latest_observed_word_v1'
+            decision=decision_state(session)))
         size = len(json.dumps(record, allow_nan=False).encode())
         if self.bytes + size > 6000000:
             self.truncated = True
@@ -93,12 +88,8 @@ def replay(session, rows):
             session.reset()
             generation = row['generation']
         strategy=row.get('prediction_scheduler','latest_v1')
-        if strategy=='latest_v1':selected=len(row['inputs'])-1
-        elif strategy=='latest_observed_word_v1':
-            from .recognition_worker import prediction_index
-            batch=[(np.asarray(x['pose'],np.float32),None,x['time'],None) for x in row['inputs']]
-            selected=prediction_index(batch,row['mode'])
-        else:raise ValueError('Unknown prediction scheduler')
+        if strategy!='latest_v1':raise ValueError('Unknown prediction scheduler')
+        selected=len(row['inputs'])-1
         for i, item in enumerate(row['inputs']):
             if not isinstance(item['allow_prediction'],bool) or item['allow_prediction'] != (i == selected):
                 raise ValueError('Invalid prediction mask')
@@ -138,14 +129,12 @@ def main():
     if capture.get('truncated') or any(m.get('worker_diagnostic', {}).get('truncated') for m in capture['messages']):
         raise ValueError('Bound reached: use a shorter recording')
     engine = Engine(args.model_dir)
+    engine.close()
     manifest = capture['worker_identity']
     if identity(engine, manifest['mode']) != manifest: raise ValueError('Model/config/code identity mismatch')
     recognizer = copy.copy(engine.base)
-    head = engine.base.word_head
-    recognizer.word_head = engine.runtime.TemporalWordHead(list(head.labels), copy.deepcopy(head.config), head.infer,
-        embed=head.embed, centers=head.centers, mean=head.mean, std=head.std, probability_fusion=head.probability_fusion)
     recognizer.set_mode(manifest['mode'])
-    result = replay(engine.runtime.LiveSession(recognizer, False), records)
+    result = replay(engine.runtime.LiveSession(recognizer), records)
     print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
     if not result['passed']: raise SystemExit(1)
 

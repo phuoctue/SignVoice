@@ -7590,7 +7590,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restModeDigits => 'Chữ số';
 
   @override
-  String get restModeAll => 'Tất cả';
+  String get restModeAll => 'Chữ và số';
 
   @override
   String get restResultsAndSentence => 'Kết quả & Tạo câu';

@@ -14,8 +14,7 @@ class LiveObservationTests(unittest.TestCase):
         from unittest.mock import Mock
         engine=Mock();engine.info.return_value={'ready':True,'hand_model_sha256':'hash'}
         engine.session.return_value.observe.return_value=None
-        with patch('ai_service.engine.Engine',return_value=engine),patch(
-                'ai_service.model_selection.resolve_selection',return_value={'model_dir':'unused'}):
+        with patch('ai_service.engine.Engine',return_value=engine):
             with TestClient(app) as client:
                 with client.websocket_connect('/v1/stream') as socket:
                     socket.send_json({'mode':'words'})
@@ -30,8 +29,7 @@ class LiveObservationTests(unittest.TestCase):
         from unittest.mock import Mock
         engine=Mock();engine.info.return_value={'ready':True,'hand_model_sha256':'hash'}
         engine.session.return_value.observe.return_value=None
-        with patch('ai_service.engine.Engine',return_value=engine),patch(
-                'ai_service.model_selection.resolve_selection',return_value={'model_dir':'unused'}):
+        with patch('ai_service.engine.Engine',return_value=engine):
             with TestClient(app) as client:
                 with client.websocket_connect('/v1/stream') as socket:
                     socket.send_json({'mode':'letters'})
@@ -75,8 +73,8 @@ class LiveObservationTests(unittest.TestCase):
         self.assertNotIn('foreground_context',v.last_result)
         self.assertIsNone(v.observe(read_live_observation(self.message(2050),'hash')))
 
-    def test_word_observations_use_bounded_server_face_measurement(self):
-        v=test_gpu_fast_path.GpuFastPathTests().session();v.mode='words'
+    def test_all_observations_use_bounded_server_face_measurement(self):
+        v=test_gpu_fast_path.GpuFastPathTests().session();v.mode='all'
         v.context.snapshot.return_value=(np.array([.4,.3,.2,1.],np.float32),1.7)
         v.context_aspect=32/24
         v.observe(read_live_observation(self.message(2000),'hash'))

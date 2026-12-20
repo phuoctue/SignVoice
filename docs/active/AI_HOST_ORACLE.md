@@ -70,14 +70,10 @@ df -h /
 sudo bash /opt/signvoice-ai/source/deploy/ai-host/update.sh NEW_REVIEWED_COMMIT_SHA
 ```
 
-Update build image mới trước khi thay container, tạo lại cả Python và Caddy để nhận config mới, giữ image cũ và lưu `AI_IMAGE_TAG` vào env-file sau khi health đạt. Một VM có gián đoạn ngắn khi update. Rollback source/image: gọi update với SHA cũ đã publish. Rollback word engine: sửa `AI_WORD_GESTURESIGN=0` trong `/etc/signvoice-ai/host.env`, rồi chạy lệnh dưới; đặt lại `1` để dùng 208 từ. Fallback là engine 181 từ cũ, không phải đầy đủ 208 từ. Không sửa nóng model hoặc dùng `docker image prune -a` khi còn cần rollback.
-
-```bash
-sudo docker compose --env-file /etc/signvoice-ai/host.env -f /opt/signvoice-ai/source/deploy/ai-host/compose.yaml up -d --force-recreate ai
-```
+Update build image mới trước khi thay container, tạo lại cả Python và Caddy để nhận config mới, giữ image cũ và lưu `AI_IMAGE_TAG` vào env-file sau khi health đạt. Một VM có gián đoạn ngắn khi update. Rollback source/image: gọi update với SHA cũ đã publish. Chế độ từ chỉ chạy GestureSign 208. Image cài bộ nhận dạng chữ và số riêng, ASL chạy trong trình duyệt. Giữ image đã kiểm chứng để có thể khôi phục khi cần.
 
 Theo dõi Cost Analysis/usage trong Console, CPU/RAM/đĩa, lỗi restart và health. Oracle có thể thu hồi VM ít dùng theo tiêu chí idle trong 7 ngày; không tạo tải giả để tránh chính sách. Khi dừng: compose `down` giữ volume chứng chỉ; muốn bỏ hẳn thì chủ dự án terminate VM trong Console và chọn xóa boot volume không còn cần. Chỉ stop VM vẫn giữ tài nguyên lưu trữ.
 
 ## Riêng tư và giới hạn
 
-Camera gửi khung hình qua HTTPS tới **VM Oracle của chủ dự án**. `server.py` giải mã trong bộ nhớ; worker word truyền pixels qua pipe riêng, không ghi ảnh/video. `AI_TRACE_DIR` rỗng trong compose và root filesystem chỉ đọc. Các nhánh `VideoWriter` ở `model_runtime.py` là công cụ CLI ghi mẫu/chẩn đoán có opt-in; launcher Uvicorn không gọi các nhánh đó. Không bật công cụ ghi mẫu, diagnostic directory hay mount kho ảnh trong deployment này. TLS kết thúc tại Caddy trên VM; pixels giữa Caddy và Python ở mạng Docker riêng. Không dùng public clips để tuyên bố accuracy cho người ký thật.
+Camera gửi khung hình qua HTTPS tới **VM Oracle của chủ dự án**. `server.py` giải mã trong bộ nhớ; worker word truyền pixels qua pipe riêng, không ghi ảnh/video. `AI_TRACE_DIR` rỗng trong compose và root filesystem chỉ đọc. Không bật công cụ ghi mẫu, diagnostic directory hay mount kho ảnh trong deployment này. TLS kết thúc tại Caddy trên VM; pixels giữa Caddy và Python ở mạng Docker riêng. Không dùng public clips để tuyên bố accuracy cho người ký thật.

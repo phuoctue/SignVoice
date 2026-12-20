@@ -9896,7 +9896,7 @@ paths:
         Khi không có mục từ riêng, trả fingerspelling nếu có đủ media chữ cái;
         letters chứa các đoạn sign theo thứ tự, hasTone cho biết văn bản có dấu thanh.
         Đánh vần không thay thế bản dịch ngữ pháp hay ký hiệu riêng của cả từ.
-        Không sử dụng hoặc mở rộng bộ nhận diện camera 181 từ.
+        Không sử dụng hoặc mở rộng bộ nhận diện từ GestureSign 208.
       security:
         - bearerAuth: []
       requestBody:

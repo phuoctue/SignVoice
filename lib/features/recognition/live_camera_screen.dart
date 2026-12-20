@@ -40,7 +40,7 @@ const _cameraModeOptions = <(String, String)>[
   ('words', 'Từ/cụm từ'),
   ('letters', 'Chữ cái'),
   ('digits', 'Chữ số'),
-  ('all', 'Tất cả'),
+  ('all', 'Chữ và số'),
 ];
 
 String _cameraModeLabel(BuildContext context, String mode) {

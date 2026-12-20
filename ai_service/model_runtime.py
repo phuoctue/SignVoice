@@ -1,9 +1,4 @@
-"""SignVoice: shared train/live features, few-shot templates and stable live output.
-
-Run normally for webcam; --check validates the bundle without opening a camera.
---image PATH / --video PATH run offline diagnosis. --record LABEL records a new
-labelled training clip only when explicitly selected by the user.
-"""
+"""SignVoice letter and digit tracking and recognition."""
 import os
 import sys
 # Keep Vietnamese diagnostics readable in Windows terminals and redirected logs.
@@ -17,12 +12,15 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 # Leave CPU capacity for MediaPipe and capture while TensorFlow matches sequences.
 os.environ.setdefault("TF_NUM_INTRAOP_THREADS", "2")
 os.environ.setdefault("TF_NUM_INTEROP_THREADS", "1")
-import argparse
 import json
 import time
 from pathlib import Path
 from collections import deque
 import numpy as np
+
+GLYPH_BUNDLE=json.loads(Path(__file__).with_name('model_bundle.json').read_text(encoding='utf-8'))
+GLYPH_HASHES={name:file['sha256'] for name,file in GLYPH_BUNDLE['files'].items() if name!='recognizer_config.json'}
+GLYPH_DIR=Path(__file__).parent/'models'/GLYPH_BUNDLE['directory']
 
 # BEGIN SHARED SIGNVOICE CODE — same definitions as this notebook CELL 4.
 SCHEMA = "signvoice_hybrid_v5"
@@ -374,31 +372,6 @@ def foreground_hand_result(result,width,height,context=None,min_radius=.025):
     out.hand_world_landmarks=[result.hand_world_landmarks[i] for i in keep]
     return out
 
-def signing_location(pose,wrist,context):
-    """Position relative to the signer's eye line, with explicit missing masks."""
-    locations=np.zeros((3,2,2),np.float32);valid=np.zeros((3,2),bool)
-    if context is None or len(context)!=len(pose):return locations.reshape(-1),valid.reshape(-1)
-    p=np.asarray(pose).reshape(-1,2,21,3);w=np.asarray(wrist).reshape(-1,2,4);anchor=np.asarray(context,np.float32)
-    present=np.any(p!=0,axis=(2,3));observed=(anchor[:,3]>0)&(anchor[:,2]>.02)
-    for phase,ids in enumerate(np.array_split(np.arange(len(p)),3)):
-        for hand in range(2):
-            seen=ids[present[ids,hand]&observed[ids]]
-            if len(seen)<2:continue
-            xy=np.stack([np.sign(w[seen,hand,0])*(np.abs(w[seen,hand,0])-anchor[seen,0]),w[seen,hand,1]-anchor[seen,1]],axis=1)
-            xy/=anchor[seen,2,None]
-            locations[phase,hand]=np.median(np.clip(xy,-4,4),axis=0);valid[phase,hand]=True
-    return locations.reshape(-1),valid.reshape(-1)
-
-def location_penalties(pose,wrist,context,arrays):
-    result=np.zeros(len(arrays['temporal']),np.float32)
-    if 'template_location' not in arrays:return result
-    location,valid=signing_location(pose,wrist,context)
-    usable=arrays['template_location_valid'].astype(bool)&valid[None]
-    distance=np.linalg.norm(arrays['template_location'].reshape(-1,6,2)-location.reshape(1,6,2),axis=2)
-    count=usable.sum(axis=1);mean=np.sum(np.minimum(distance,4)*usable,axis=1)/np.maximum(count,1)
-    result[count>=2]=np.maximum(mean[count>=2]-.30,0)
-    return result
-
 def unit(x):
     x = np.asarray(x, np.float32)
     return x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-8)
@@ -690,40 +663,6 @@ def dtw_distances(query, templates, band=5, template_norms=None):
     endpoint=start+finish
     return previous[:,m]/max(n,m)+.10*endpoint
 
-def word_hand_sequence(pose,wrist,metric,length=SEQUENCE_STEPS):
-    """Represent each observed hand independently; missing palms have no pose."""
-    pose,wrist=resample_hand_sequence(pose,wrist,length)
-    p=pose.reshape(length,2,21,3);w=wrist.reshape(length,2,4)
-    present=np.any(p!=0,axis=(2,3));dim=len(metric['metric_mean']);features=[]
-    for hand in range(2):
-        one_p=np.zeros_like(p);one_w=np.zeros_like(w)
-        one_p[:,1]=p[:,hand];one_w[:,1]=w[:,hand]
-        desc=sequence_descriptor(one_p.reshape(length,126),one_w.reshape(length,8),length,metric)
-        feature=np.concatenate([desc[:,:dim],desc[:,dim+2:dim+4]],axis=1)
-        feature[~present[:,hand]]=0;features.append(feature)
-    geometry=sequence_descriptor(pose,wrist,length,metric)[:,-4:]
-    return np.stack(features,axis=1).astype(np.float32),present,geometry
-
-def word_dtw_distances(query,features,present,geometry,band=5):
-    """Masked DTW over real shared observations, including support-hand dropouts."""
-    q,qp,qg=query;t=np.asarray(features,np.float32);tp=np.asarray(present,bool)
-    dot=np.stack([(t[:,:,hand,:].reshape(-1,t.shape[-1])@q[:,hand,:].T).reshape(len(t),t.shape[1],len(q)) for hand in range(2)],axis=-1)
-    distance=np.maximum(np.sum(t*t,axis=-1)[:,:,None,:]+np.sum(q*q,axis=-1)[None,None,:,:]-2*dot,0)
-    common=tp[:,:,None,:]&qp[None,None,:,:];counts=common.sum(axis=-1)
-    cost=np.sum(distance*common,axis=-1)/np.maximum(counts,1)
-    cost[counts==0]=2.
-    # Missing observations reduce evidence without inventing a supporting hand.
-    cost+=.05*np.sum(tp[:,:,None,:]!=qp[None,None,:,:],axis=-1)
-    both=tp.all(axis=-1)[:,:,None]&qp.all(axis=-1)[None,None,:]
-    cost+=np.sum((np.asarray(geometry)[:,:,None,:]-qg[None,None,:,:])**2,axis=-1)*both
-    n,m=t.shape[1],len(q);previous=np.full((len(t),m+1),np.inf,np.float32);previous[:,0]=0
-    for i in range(1,n+1):
-        current=np.full_like(previous,np.inf)
-        for j in range(max(1,i-band),min(m,i+band)+1):
-            current[:,j]=cost[:,i-1,j-1]+np.minimum(np.minimum(previous[:,j],current[:,j-1]),previous[:,j-1])
-        previous=current
-    return previous[:,m]/max(n,m)
-
 def class_max(values, template_labels, classes):
     result=np.full(classes,-np.inf,np.float32)
     np.maximum.at(result,template_labels,values)
@@ -775,12 +714,11 @@ def keras_custom_objects(tf):
 
 class StableDecision:
     """Time-based EMA, margin rejection, dwell and a short dynamic latch."""
-    def __init__(self, labels, margin=.025, minimum=.55,dynamic_margin=.035,dynamic_minimum=.45,dynamic_labels=None,word_labels=None,static_dwell=.25):
+    def __init__(self, labels, margin=.025, minimum=.55,dynamic_margin=.035,dynamic_minimum=.45,dynamic_labels=None,static_dwell=.25):
         self.static_dwell=static_dwell
-        self.word_labels=set(word_labels or [])
         self.dynamic_labels=set(DYNAMIC_LABELS if dynamic_labels is None else dynamic_labels)
         self.labels=list(labels);self.margin=margin;self.minimum=minimum
-        self.dynamic_margin=dynamic_margin;self.dynamic_minimum=dynamic_minimum;self.word_policy={};self.reset()
+        self.dynamic_margin=dynamic_margin;self.dynamic_minimum=dynamic_minimum;self.reset()
     def reset(self):
         self.smoothed=None;self.last_time=None;self.candidate=None;self.since=0.
         self.confirmed=None;self.last_good=0.;self.latch_until=0.
@@ -791,11 +729,8 @@ class StableDecision:
         def ready_for(index):return bool(readiness) if readiness.ndim==0 else bool(readiness[index])
         raw_order=np.argsort(-scores);raw_top=int(raw_order[0])
         raw_gap=float(scores[raw_top]-scores[raw_order[1]]) if len(raw_order)>1 else 1.
-        raw_word=self.labels[raw_top] in self.word_labels
-        raw_minimum=float(self.word_policy.get('min_dynamic_score',self.dynamic_minimum)) if raw_word else self.dynamic_minimum
-        raw_margin=float(self.word_policy.get('min_dynamic_margin',self.dynamic_margin)) if raw_word else self.dynamic_margin
         completed=(ready_for(raw_top) and self.labels[raw_top] in self.dynamic_labels
-                   and scores[raw_top]>=raw_minimum and raw_gap>=raw_margin)
+                   and scores[raw_top]>=self.dynamic_minimum and raw_gap>=self.dynamic_margin)
         if self.smoothed is None or completed:
             self.smoothed=scores.copy()
         else:
@@ -807,16 +742,12 @@ class StableDecision:
         dynamic=self.labels[top] in self.dynamic_labels
         minimum=self.dynamic_minimum if dynamic else self.minimum
         margin=self.dynamic_margin if dynamic else self.margin
-        if self.labels[top] in self.word_labels:
-            minimum=float(self.word_policy.get('min_dynamic_score' if dynamic else 'min_score',minimum))
-            margin=float(self.word_policy.get('min_dynamic_margin' if dynamic else 'min_margin',margin))
-        needs_sequence=dynamic or self.labels[top] in self.word_labels
-        reliable=float(self.smoothed[top])>=minimum and gap>=margin and (not needs_sequence or ready_for(top))
+        reliable=float(self.smoothed[top])>=minimum and gap>=margin and (not dynamic or ready_for(top))
         if reliable:
             if top != self.candidate:
                 self.candidate=top;self.since=now
-            dwell=(float(self.word_policy.get('word_dwell',.15)) if self.labels[top] in self.word_labels else 0. if dynamic else self.static_dwell)
-            if not dynamic and self.labels[top] not in self.word_labels and gap>=max(.04,2*margin) and self.smoothed[top]>=.80:
+            dwell=0. if dynamic else self.static_dwell
+            if not dynamic and gap>=max(.04,2*margin) and self.smoothed[top]>=.80:
                 dwell=min(dwell,.10)
             if now-self.since+1e-6 >= dwell:
                 locked=(self.confirmed is not None and self.labels[self.confirmed] in self.dynamic_labels
@@ -888,47 +819,6 @@ class GestureBuffer:
                 if self.repair_gaps:p,w=repair_short_hand_gaps(p,w,[f[0] for f in selected])
                 result.append((p,w,np.array([f[3] for f in selected]),np.array([f[0] for f in selected]),observed))
         return result
-
-def build_template_arrays(clips, labels):
-    static,static_y,temporal,temporal_y=[],[],[],[]
-    prepared=[];contexts=[]
-    for c in clips:
-        p,w=prepare_sign_sequence(c['pose'],c['wrist'])
-        if len(c['label'])==1 and c['label'] not in DYNAMIC_LABELS:p,w=single_hand_sequence(p,w)
-        ids=np.flatnonzero(np.any(p!=0,axis=1))
-        if len(ids)<3:raise ValueError('TRAIN clip has fewer than 3 observable hand frames: '+str(c.get('video_id',c['label'])))
-        context=c.get('context')
-        first,last=gesture_interval(p,w,context)
-        cropped_context=context[first:last] if context is not None and len(context)==len(p) else None
-        prepared.append(trim_gesture(p,w,True,keep_full_motion=True,context=context));contexts.append(cropped_context)
-    # Each class contributes equal mass; long clips/large classes cannot dominate the metric.
-    grouped=[np.concatenate([shape_descriptor(resample(p,SEQUENCE_STEPS))
-             for c,(p,w) in zip(clips,prepared) if c['label']==label]) for label in labels]
-    mean=np.mean([g.mean(axis=0) for g in grouped],axis=0)
-    second=np.mean([(g*g).mean(axis=0) for g in grouped],axis=0)
-    metric={'sequence_version':np.array(3,np.int64),'metric_mean':mean.astype(np.float32),
-            'metric_std':np.maximum(np.sqrt(np.maximum(second-mean*mean,0)),.025).astype(np.float32)}
-    for clip,(p,w) in zip(clips,prepared):
-        label=str(clip['label']);c=labels.index(label)
-        if label not in DYNAMIC_LABELS:
-            views=representative_frames(p,w)
-            static.extend(metric_descriptor(shape_descriptor(views),metric));static_y.extend([c]*len(views))
-            # A static letter's preparation movement is not a legitimate two-step template.
-            p=np.tile(views[0],(SEQUENCE_STEPS,1))
-            w=np.tile(np.median(w,axis=0),(SEQUENCE_STEPS,1))
-        temporal.append(sequence_descriptor(p,w,metric=metric));temporal_y.append(c)
-    dim=shape_descriptor(np.zeros((1,126),np.float32)).shape[-1]
-    location=[signing_location(p,w,context) for (p,w),context in zip(prepared,contexts)]
-    hand_sequences=[word_hand_sequence(p,w,metric) for p,w in prepared]
-    return {**metric,'static':np.asarray(static,np.float32).reshape(-1,dim),'static_y':np.asarray(static_y,np.int64),
-            'temporal':np.asarray(temporal,np.float32),'temporal_y':np.asarray(temporal_y,np.int64),
-            'template_location':np.array([row[0] for row in location],np.float32),
-            'template_location_valid':np.array([row[1] for row in location],bool),
-            'word_hand_features':np.array([row[0] for row in hand_sequences],np.float32),
-            'word_hand_present':np.array([row[1] for row in hand_sequences],bool),
-            'word_hand_geometry':np.array([row[2] for row in hand_sequences],np.float32),
-            'template_hand_presence':np.array([np.all(np.any(p.reshape(-1,2,21,3)!=0,axis=(2,3)),axis=1).mean() for p,w in prepared],np.float32),
-            'template_motion_evidence':np.array([motion_evidence(p,w) for p,w in prepared],np.float32)}
 
 def finger_spread_features(pose):
     """Rotation/scale-invariant index-middle separation; no label assumptions."""
@@ -1181,229 +1071,10 @@ def refine_finger_context_endpoints(similarity,current,shape,labels,arrays,confi
     return result
 
 
-WORD_TEMPORAL_VERSION='word_shape_motion_tcn_v1'
-WORD_TEMPORAL_STEPS=48
-
-def word_temporal_features(pose,wrist,context=None,times=None,length=WORD_TEMPORAL_STEPS):
-    """Hand shape + real wrist translation/speed + face-relative position/masks."""
-    pose=np.asarray(pose,np.float32);wrist=np.asarray(wrist,np.float32);n=len(pose)
-    if n<2:raise ValueError('Word sequence needs at least two frames.')
-    t=np.arange(n,dtype=np.float64)/15 if times is None else np.asarray(times,np.float64)
-    if t.shape!=(n,) or not np.isfinite(t).all() or np.any(np.diff(t)<=0):raise ValueError('Invalid word timestamps.')
-    anchor=np.zeros((n,4),np.float32) if context is None else np.asarray(context,np.float32)
-    if anchor.shape!=(n,4):raise ValueError('Word context must align with hand frames.')
-    p,w=prepare_sign_sequence(pose,wrist)
-    p,w=resample_hand_sequence(p,w,length)
-    w=w.reshape(length,2,4);present=np.any(p.reshape(length,2,21,3)!=0,axis=(2,3))
-    grid=np.linspace(0,n-1,length);nearest=np.rint(grid).astype(int)
-    c=resample(anchor,length);valid=(anchor[nearest,3]>0)&(c[:,2]>.02)
-    clock=np.interp(grid,np.arange(n),t);dt=np.maximum(np.diff(clock,prepend=clock[0]),1e-3)
-    xy=w[:,:,:2].copy();xy[:,:,0]=np.abs(xy[:,:,0])
-    location=np.zeros((length,2,3),np.float32);speed=np.zeros_like(location)
-    for hand in range(2):
-        ids=np.flatnonzero(present[:,hand]);scale=max(float(np.median(w[ids,hand,2])) if len(ids) else .015,.015)
-        good=valid&present[:,hand]
-        location[good,hand,:2]=np.clip((xy[good,hand]-c[good,:2])/c[good,2,None],-6,6)/6
-        location[good,hand,2]=np.clip(w[good,hand,2]/c[good,2],0,6)/6
-        pairs=present[1:,hand]&present[:-1,hand]
-        velocity=np.diff(xy[:,hand],axis=0)/scale/dt[1:,None]
-        radial=np.diff(np.log(np.maximum(w[:,hand,2],.015)))/dt[1:]
-        speed[1:,hand,:2]=np.where(pairs[:,None],np.clip(velocity,-8,8)/8,0)
-        speed[1:,hand,2]=np.where(pairs,np.clip(radial,-4,4)/4,0)
-    geometry=np.zeros((length,3),np.float32);both=present.all(axis=1)
-    scale=np.maximum(w[:,:,2].mean(axis=1),.015)
-    geometry[both,:2]=np.clip((xy[both,1]-xy[both,0])/scale[both,None],-6,6)/6
-    geometry[both,2]=np.clip(np.log(np.maximum(w[both,1,2],.015)/np.maximum(w[both,0,2],.015)),-2,2)/2
-    duration=np.full((length,1),np.clip(np.log1p(t[-1]-t[0])/np.log(7),0,1),np.float32)
-    motion=np.concatenate([location.reshape(length,6),speed.reshape(length,6),present.astype(np.float32),valid[:,None].astype(np.float32),geometry,duration],axis=1)
-    if not np.isfinite(p).all() or not np.isfinite(motion).all():raise ValueError('Nonfinite temporal word features.')
-    return p.astype(np.float32),motion.astype(np.float32)
-
-def build_word_temporal_model(tf,classes):
-    """Upgraded two-stream TCN + GRU (64 filters, 96 GRU, 128 Dense) for higher word capacity."""
-    layers=tf.keras.layers
-    shape=layers.Input((WORD_TEMPORAL_STEPS,126),name='hand_shape')
-    motion=layers.Input((WORD_TEMPORAL_STEPS,19),name='motion_context')
-    streams=[]
-    for source,name in ((shape,'shape'),(motion,'motion')):
-        x=layers.Conv1D(64,1,activation='relu',name=name+'_projection')(source)
-        for dilation in (1,2,4):
-            residual=x
-            x=layers.Conv1D(64,3,padding='causal',dilation_rate=dilation,activation='relu',kernel_regularizer=tf.keras.regularizers.l2(1e-4))(x)
-            x=layers.LayerNormalization()(x);x=layers.Dropout(.12)(x)
-            x=layers.Add()([x,residual])
-        streams.append(x)
-    x=layers.Concatenate()(streams)
-    x=layers.GRU(96,dropout=.12,recurrent_dropout=0,use_cudnn=False)(x)
-    x=layers.Dense(128,activation='relu',kernel_regularizer=tf.keras.regularizers.l2(1e-4))(x)
-    x=layers.Dropout(.15)(x)
-    return tf.keras.Model([shape,motion],layers.Dense(classes,activation='softmax',name='word_or_background')(x),name='word_shape_motion_tcn')
-
-WORD_RUNTIME_VERSION='word_windows_evidence_v3'
-
-class TemporalWordHead:
-    def __init__(self,labels,config,infer=None,embed=None,centers=None,mean=None,std=None,probability_fusion=None):
-        self.config=config;self.infer=infer;self.labels=list(labels)
-        self.probability_fusion=probability_fusion
-        self.embed=embed;self.centers=centers;self.mean=mean;self.std=std
-        if config.get('version')!=WORD_TEMPORAL_VERSION:raise ValueError('Unknown word temporal feature version.')
-        self.names=config['labels'];self.indices=np.array([self.labels.index(name) for name in self.names],int)
-        self.word_centers=None if centers is None else np.asarray(centers,np.float32)[self.indices]
-        self.pair_required=np.array([bool(config.get('requires_pair',{}).get(name,False)) for name in self.names])
-        self.dynamic=np.isin(self.names,config.get('dynamic_labels',self.names))
-        self.policy={'min_score':.8,'min_dynamic_score':.8,'min_margin':.2,'min_dynamic_margin':.2,'word_dwell':.3,'embed_weight':0.}
-        self.policy.update(config.get('policy',{}))
-        weight=float(self.policy.get('embed_weight',0.))
-        if not np.isfinite(weight) or not 0.<=weight<=1.:raise ValueError('embed_weight must be in [0,1]')
-        if weight>0 and (embed is None or self.word_centers is None or mean is None or std is None):
-            raise ValueError('Embedding comparison requires the matching encoder, prototypes and normalizers')
-        if weight<1 and infer is None:raise ValueError('TCN/fusion requires a verified word model')
-        if self.word_centers is not None and not np.isfinite(self.word_centers).all():raise ValueError('Invalid word prototypes')
-        self.inference_coverage=float(config.get('inference_min_observed_coverage',.35))
-        self.confirmation_coverage=float(config.get('confirmation_min_observed_coverage',.65))
-        self.last_diagnostics={}
-    def predict(self,candidates):
-        size=len(self.labels);scores=np.full(size,-1.,np.float32);ready=np.zeros(size,bool)
-        batches=[];embed_batches=[];masks=[];variants=[];coverage=[];observations=[];seen={}
-        diagnostic=dict(windows=len(candidates),short_windows=0,low_observation_windows=0,inference_ran=False)
-        self.last_diagnostics=diagnostic
-        for candidate in candidates:
-            p,w=candidate[:2];context=candidate[2] if len(candidate)>2 else None
-            clock=candidate[3] if len(candidate)>3 else np.arange(len(p))/15
-            observed=candidate[4] if len(candidate)>4 else np.any(np.asarray(p).reshape(-1,2,21,3)!=0,axis=(2,3))
-            # Training uses the active interval. Apply the same boundary trimming
-            # before coverage, duration and physical-speed features at inference.
-            # Preserve all internal phases and the original observation mask.
-            try:
-                fixed_p,fixed_w,observed=prepare_sign_sequence(p,w,observed)
-                first,last=gesture_interval(fixed_p,fixed_w,context)
-            except ValueError:
-                continue
-            p,w=fixed_p[first:last],fixed_w[first:last]
-            context=None if context is None else np.asarray(context)[first:last]
-            clock=np.asarray(clock)[first:last]
-            observed=np.asarray(observed,bool)[first:last].copy()
-            observed &= np.any(p.reshape(-1,2,21,3)!=0,axis=(2,3))
-            if len(p)<6 or clock[-1]-clock[0]<.35:
-                diagnostic['short_windows']+=1;continue
-            measured=float(observed.any(axis=1).mean())
-            if measured<self.inference_coverage:
-                diagnostic['low_observation_windows']+=1;continue
-            features=word_temporal_features(p,w,context,clock)
-            pose40=resample(p)
-            pair=observed.all(axis=1)
-            # A support hand can disappear in the final phase of a two-hand sign.
-            # Require measured pair evidence in the sign, not only its last second.
-            has_pair=pair.sum()>=3 and pair.mean()>=.1
-            shape_motion,path_motion=motion_evidence(p,w)
-            has_motion=shape_motion>=.04 or path_motion>=.025
-            mask=(~self.pair_required|has_pair)&(~self.dynamic|has_motion)
-            # Suffix windows often trim to the identical active interval. Run that
-            # input only once; retain different measured masks as distinct evidence.
-            key=(features[0].tobytes(),features[1].tobytes(),mask.tobytes(),observed.tobytes())
-            if key in seen:
-                variants[seen[key]]=0
-                continue
-            seen[key]=len(batches);batches.append(features);embed_batches.append(pose40);masks.append(mask);variants.append(0);coverage.append(measured);observations.append(int(observed.any(axis=1).sum()))
-            if has_pair:
-                # Slot identities are tracker bookkeeping. Compare the same
-                # measured two-hand sign with the two slots exchanged, keeping
-                # positions, velocity and relative geometry consistent.
-                swapped_p=features[0].reshape(-1,2,63)[:,::-1].reshape(-1,126).copy()
-                swapped_pose40=pose40.reshape(-1,2,63)[:,::-1].reshape(-1,126).copy()
-                swapped_m=features[1].copy()
-                swapped_m[:,:6]=features[1][:,:6].reshape(-1,2,3)[:,::-1].reshape(-1,6)
-                swapped_m[:,6:12]=features[1][:,6:12].reshape(-1,2,3)[:,::-1].reshape(-1,6)
-                swapped_m[:,12:14]=features[1][:,12:14][:,::-1]
-                swapped_m[:,15:18]*=-1
-                swap_key=(swapped_p.tobytes(),swapped_m.tobytes(),mask.tobytes(),observed[:,::-1].tobytes())
-                if swap_key not in seen:
-                    seen[swap_key]=len(batches);batches.append((swapped_p,swapped_m));embed_batches.append(swapped_pose40);masks.append(mask);variants.append(1);coverage.append(measured);observations.append(int(observed.any(axis=1).sum()))
-        if not batches:return scores,ready
-        has_embed=(self.embed is not None and self.word_centers is not None and self.mean is not None and self.std is not None)
-        embed_weight=float(self.policy.get('embed_weight',0.)) if has_embed else 0.
-        background_rejected=np.zeros(len(batches),bool)
-        if self.infer is not None and embed_weight<1.:
-            probabilities=np.asarray(self.infer([np.stack([x[0] for x in batches]),np.stack([x[1] for x in batches])]),np.float32)
-            if probabilities.shape!=(len(batches),len(self.names)+1) or not np.isfinite(probabilities).all():raise ValueError('Word model output has invalid shape/values.')
-            if np.any(probabilities<0) or np.any(probabilities>1) or not np.allclose(probabilities.sum(axis=1),1.,atol=1e-3):
-                raise ValueError('TCN must return a softmax distribution')
-            # A trained background winner cannot be overwritten by prototype similarity.
-            background_rejected=probabilities[:,-1]>=probabilities[:,:-1].max(axis=1)
-        else:
-            probabilities=np.zeros((len(batches),len(self.names)+1),np.float32)
-            embed_weight=1. if has_embed else 0.
-        if embed_weight>0.:
-            eb=np.stack(embed_batches)
-            eb_swap=eb.reshape(len(eb),40,2,63)[:,:,::-1].reshape(len(eb),40,126)
-            both_vecs=unit(self.embed(normalize_pose(np.concatenate([eb,eb_swap],axis=0),self.mean,self.std)))
-            if both_vecs.shape!=(2*len(eb),self.word_centers.shape[1]) or not np.isfinite(both_vecs).all():
-                raise ValueError('Invalid embedding output')
-            s0=np.clip(both_vecs[:len(eb)]@self.word_centers.T,0.,1.).astype(np.float32)
-            s1=np.clip(both_vecs[len(eb):]@self.word_centers.T,0.,1.).astype(np.float32)
-            embed_scores=np.maximum(s0,s1)
-            if self.probability_fusion is not None:
-                probabilities=self.probability_fusion(probabilities,embed_scores)
-                background_rejected=probabilities[:,-1]>=probabilities[:,:-1].max(axis=1)
-            else:
-                word_probs=(1.-embed_weight)*probabilities[:,:-1]+embed_weight*embed_scores
-                bg_probs=probabilities[:,-1:].copy()  # Keep the full trained rejection evidence.
-                probabilities=np.concatenate([word_probs,bg_probs],axis=1)
-        diagnostic.update(inference_ran=True,inference_windows=len(batches),embed_weight=embed_weight,
-            score_kind='probability_ensemble' if self.probability_fusion is not None else ('softmax' if embed_weight==0 else 'uncalibrated_cosine_fusion'),
-            background_detector_used=embed_weight<1.,tcn_background_veto_windows=int(background_rejected.sum()))
-        # Keep the original model winner and competitors for rejection. Masking
-        # an unsupported class must never promote a lower-probability word.
-        raw_order=np.argsort(-probabilities,axis=1)
-        raw_top=raw_order[:,0]
-        raw_margin=probabilities[np.arange(len(batches)),raw_top]-probabilities[np.arange(len(batches)),raw_order[:,1]]
-        raw_word=raw_top<len(self.names)
-        raw_supported=raw_word & ~background_rejected & np.asarray(masks)[np.arange(len(batches)),np.minimum(raw_top,len(self.names)-1)]
-        # Background is a trained rejection class, never a displayed word.
-        words=probabilities[:,:-1].copy();words[~np.asarray(masks)]=-1.
-        words[background_rejected]=-1.
-        words[probabilities[:,-1]>=probabilities[:,:-1].max(axis=1)]=-1.
-        # Choose one coherent window; do not mix unrelated per-class window peaks.
-        order=np.argsort(-words,axis=1)
-        second=words[np.arange(len(words)),order[:,1]] if words.shape[1]>1 else probabilities[:,-1]
-        # A masked class has score -1, not probability -1. Background remains a
-        # real competing class when computing the window's margin.
-        second=np.maximum(second,probabilities[:,-1])
-        gap=words[np.arange(len(words)),order[:,0]]-second
-        quality=words.max(axis=1)+.25*gap
-        row_dynamic=self.dynamic[np.minimum(raw_top,len(self.names)-1)]
-        required_score=np.where(row_dynamic,self.policy['min_dynamic_score'],self.policy['min_score'])
-        required_margin=np.where(row_dynamic,self.policy['min_dynamic_margin'],self.policy['min_margin'])
-        eligible=(words.max(axis=1)>=required_score)&(gap>=required_margin)
-        eligible &= raw_supported & (raw_margin>=required_margin) & (np.asarray(coverage)>=self.confirmation_coverage) & (np.asarray(observations)>=6)
-        primary_eligible=eligible&(np.asarray(variants)==0)
-        if primary_eligible.any():eligible=primary_eligible
-        # A below-threshold window must not hide another window satisfying both
-        # existing score/margin thresholds. Final time-based dwell is unchanged.
-        best=int(np.argmax(np.where(eligible,quality,-np.inf))) if eligible.any() else int(np.argmax(quality))
-        scores[self.indices]=words[best]
-        # Only a fully supported current winner can confirm. The display may
-        # still show other scores as tentative evidence when confidence is low.
-        winner=int(raw_top[best]);reasons=[]
-        if background_rejected[best] or not raw_word[best]:reasons.append('background')
-        elif not raw_supported[best]:reasons.append('pair_or_motion')
-        if coverage[best]<self.confirmation_coverage:reasons.append('hand_coverage')
-        if observations[best]<6:reasons.append('too_few_observations')
-        if probabilities[best,winner]<required_score[best]:reasons.append('score')
-        if raw_margin[best]<required_margin[best]:reasons.append('margin_with_background')
-        if not reasons and winner<len(self.names):ready[self.indices[winner]]=True
-        diagnostic.update(selected_word=self.names[winner] if winner<len(self.names) else '__background__',
-            score=float(probabilities[best,winner]),background=float(probabilities[best,-1]),
-            margin_with_background=float(raw_margin[best]),measured_hand_coverage=float(coverage[best]),
-            measured_hand_frames=int(observations[best]),
-            swapped=bool(variants[best]),confirmation_ready=not reasons,rejection_reasons=reasons)
-        return scores,ready
-
 class HybridRecognizer:
     def __init__(self,labels,arrays,config,embed=None,centers=None,mean=None,std=None):
         self.labels=list(labels);self.arrays=arrays;self.config=config;self.embed=embed
         self.centers=centers;self.mean=mean;self.std=std
-        self.word_head=None
         self.dynamic_labels=set(config.get('dynamic_labels',DYNAMIC_LABELS))
         self.dynamic=np.isin(self.labels,list(self.dynamic_labels));self.set_mode('all')
         self.digit_anatomy=config.get('digit_anatomy_refiner') or fit_digit_anatomy(arrays,self.labels)
@@ -1420,10 +1091,10 @@ class HybridRecognizer:
                 self.two_hand_templates=np.flatnonzero(np.all(presence,axis=2).sum(axis=1)>=max(3,int(.15*SEQUENCE_STEPS)))
 
     def set_mode(self,mode):
-        if mode not in ('all','letters','digits','words'):raise ValueError('Sai chế độ nhận diện.')
+        if mode not in ('all','letters','digits'):raise ValueError('Sai chế độ nhận diện.')
         self.mode=mode
         self._dtw_banks={}
-        self.active=np.array([mode=='all' or (name.isdigit() if mode=='digits' else (len(name)==1 and not name.isdigit()) if mode=='letters' else len(name)>1) for name in self.labels])
+        self.active=np.array([len(name)==1 and (mode=='all' or name.isdigit()==(mode=='digits')) for name in self.labels])
         if not self.active.any():raise ValueError('Bộ model không có nhãn cho chế độ '+mode)
     def _dtw_bank(self,ids):
         # Templates never change during a session. Reuse the contiguous bank
@@ -1435,10 +1106,7 @@ class HybridRecognizer:
             self._dtw_banks[key]=(bank,np.sum(bank*bank,axis=2))
         return self._dtw_banks[key]
     def setting(self,key,default):
-        # Use the word-specific policy; config reports whether independent
-        # validation was available or conservative defaults were retained.
-        if self.mode=='words':policy={'prediction_interval':.25,**self.config.get('word_policy',{})}
-        elif self.mode=='digits':policy={'neural_weight':0.,'prediction_interval':.08,'static_dwell':.15,**self.config.get('digit_policy',{})}
+        if self.mode=='digits':policy={'neural_weight':0.,'prediction_interval':.08,'static_dwell':.15,**self.config.get('digit_policy',{})}
         else:policy={'prediction_interval':.10 if self.mode=='letters' else .25}
         return policy.get(key,self.config.get(key,default))
     def domain_collision(self,scores):
@@ -1464,9 +1132,7 @@ class HybridRecognizer:
         if self.motion_v2:pose,wrist=prepare_sign_sequence(pose,wrist)
         # Median of recent poses reduces detector jitter without averaging a whole sign.
         current=np.median(pose[-min(3,len(pose)):],axis=0) if static_pose is None else np.asarray(static_pose,np.float32)
-        full_current=current.copy()
-        if self.mode in ('letters','digits','all'):
-            current=single_hand_sequence(current[None],np.median(wrist[-min(3,len(wrist)):],axis=0)[None])[0][0]
+        current=single_hand_sequence(current[None],np.median(wrist[-min(3,len(wrist)):],axis=0)[None])[0][0]
         desc=metric_descriptor(shape_descriptor(current[None]),self.arrays)[0]
         shape=class_max(self.arrays['static']@desc,self.arrays['static_y'],len(self.labels))
         digit_mask=np.array([len(name)==1 and name.isdigit() for name in self.labels])
@@ -1478,51 +1144,23 @@ class HybridRecognizer:
             digit_shape=refine_digit_anatomy(raw_shape,current,self.labels,self.digit_anatomy,self.active & digit_mask)
             shape[digit_mask]=digit_shape[digit_mask]
         shape=refine_static_anatomy(shape,current,self.static_anatomy,self.active & (digit_mask | letter_mask))
-        word_mask=np.isin(self.labels,self.config.get('word_labels',[]))
-        if self.mode=='all' and np.any(word_mask & ~self.dynamic):
-            full_desc=metric_descriptor(shape_descriptor(full_current[None]),self.arrays)[0]
-            full_shape=class_max(self.arrays['static']@full_desc,self.arrays['static_y'],len(self.labels))
-            shape[word_mask]=full_shape[word_mask]
-        if 'word_hand_features' in self.arrays and np.any(word_mask & ~self.dynamic & self.active):
-            templates=np.flatnonzero((word_mask & ~self.dynamic & self.active)[self.arrays['temporal_y']])
-            tail=min(9,len(pose));query=word_hand_sequence(pose[-tail:],wrist[-tail:],self.arrays)
-            similarity=1-.5*word_dtw_distances(query,self.arrays['word_hand_features'][templates],self.arrays['word_hand_present'][templates],self.arrays['word_hand_geometry'][templates])
-            observed_pair_count=np.all(np.any(pose[-tail:].reshape(-1,2,21,3)!=0,axis=(2,3)),axis=1).sum()
-            similarity[(self.arrays['template_hand_presence'][templates]>=.4)&(observed_pair_count<3)]=-1.
-            static_scores=class_max(similarity,self.arrays['temporal_y'][templates],len(self.labels))
-            shape[word_mask & ~self.dynamic]=static_scores[word_mask & ~self.dynamic]
-        if context is not None and np.any(word_mask & ~self.dynamic):
-            tail=min(9,len(pose));anchors=np.asarray(context)[-tail:]
-            penalty=location_penalties(pose[-tail:],wrist[-tail:],anchors,self.arrays)
-            for index in np.flatnonzero(word_mask & ~self.dynamic & self.active):
-                templates=self.arrays['temporal_y']==index
-                if templates.any():shape[index]-=float(self.setting('location_weight',.08))*min(float(penalty[templates].min()),2.)
         temporal=np.full(len(self.labels),-1.,np.float32)
         dynamic_ready=np.zeros(len(self.labels),bool)
         ending=shape_descriptor(pose[-min(4,len(pose)):])
         endpoint_stable=(len(pose)>=4 and float(np.linalg.norm(ending-ending[-1],axis=1).max())
                          <=float(self.config.get('endpoint_stability',.10)))
-        word_mask=np.isin(self.labels,self.config.get('word_labels',[]))
         event_scores=None;event_quality=-np.inf;neural_pose=pose;neural_wrist=wrist
         candidates=[(pose,wrist,context)] if windows is None else windows
-        # The same readiness gate below rejects every moving letter endpoint.
-        # Avoid expensive DTW until at least one active dynamic class can pass;
-        # words retain their original movement/coverage checks.
-        if not np.any(self.dynamic & self.active & (word_mask | endpoint_stable)):candidates=[]
+        if not np.any(self.dynamic & self.active & endpoint_stable):candidates=[]
         for candidate in candidates:
             p,w=candidate[:2];anchor=candidate[2] if len(candidate)>2 else None
             if self.motion_v2:p,w=prepare_sign_sequence(p,w)
             if len(p)<6:
                 continue
-            before=len(p)
-            observed_both=np.all(np.any(pose[-before:].reshape(-1,2,21,3)!=0,axis=(2,3)),axis=1)
             try:
-                first,last=gesture_interval(p,w,anchor)
                 p,w=trim_gesture(p,w,True,keep_full_motion=self.config.get('feature_pipeline') in TRACKED_PIPELINES,context=anchor)
             except ValueError:continue
-            if anchor is not None:anchor=anchor[first:last] if len(anchor)==before else None
             if len(p)<6:continue
-            observed_pair_count=int(observed_both[first:last].sum()) if len(observed_both)==before else 0
             if float(np.any(p!=0,axis=1).mean())<.65:continue
             shape_motion,wrist_motion=motion_evidence(p,w)
             trajectory=sequence_descriptor(p,w,metric=self.arrays)
@@ -1530,18 +1168,9 @@ class HybridRecognizer:
                 continue
             ids=np.flatnonzero(self.active[self.arrays['temporal_y']])
             similarity=np.full(len(self.arrays['temporal']),-1.,np.float32)
-            location_weight=float(self.config.get('word_policy',{}).get('location_weight',self.setting('location_weight',.08)))
-            word_templates=np.isin(np.asarray(self.labels)[self.arrays['temporal_y']],self.config.get('word_labels',[]))
-            legacy_ids=ids[~word_templates[ids]] if 'word_hand_features' in self.arrays else ids
-            if len(legacy_ids):
-                bank,norms=self._dtw_bank(legacy_ids)
-                similarity[legacy_ids]=1-.5*dtw_distances(trajectory,bank,template_norms=norms)
-            if 'word_hand_features' in self.arrays:
-                word_ids=ids[word_templates[ids]]
-                if len(word_ids):
-                    query=word_hand_sequence(p,w,self.arrays)
-                    similarity[word_ids]=1-.5*word_dtw_distances(query,self.arrays['word_hand_features'][word_ids],self.arrays['word_hand_present'][word_ids],self.arrays['word_hand_geometry'][word_ids])
-            similarity[ids]-=location_weight*np.minimum(location_penalties(p,w,anchor,self.arrays)[ids],2.)*word_templates[ids]
+            if len(ids):
+                bank,norms=self._dtw_bank(ids)
+                similarity[ids]=1-.5*dtw_distances(trajectory,bank,template_norms=norms)
             matching_pose,matching_wrist=p,w
             both=np.all(np.any(p.reshape(-1,2,21,3)!=0,axis=(2,3)),axis=1)
             if len(self.two_hand_templates) and both.sum()>=3:
@@ -1550,16 +1179,9 @@ class HybridRecognizer:
                 swapped=sequence_descriptor(swapped_pose,swapped_wrist,metric=self.arrays)
                 ids=self.two_hand_templates[self.active[self.arrays['temporal_y'][self.two_hand_templates]]]
                 alternate=np.full(len(ids),-1.,np.float32)
-                legacy_ids=np.flatnonzero(~word_templates[ids]) if 'word_hand_features' in self.arrays else np.arange(len(ids))
-                if len(legacy_ids):
-                    bank,norms=self._dtw_bank(ids[legacy_ids])
-                    alternate[legacy_ids]=1-.5*dtw_distances(swapped,bank,template_norms=norms)
-                if 'word_hand_features' in self.arrays:
-                    word_ids=np.flatnonzero(word_templates[ids])
-                    if len(word_ids):
-                        template_ids=ids[word_ids];query=word_hand_sequence(swapped_pose,swapped_wrist,self.arrays)
-                        alternate[word_ids]=1-.5*word_dtw_distances(query,self.arrays['word_hand_features'][template_ids],self.arrays['word_hand_present'][template_ids],self.arrays['word_hand_geometry'][template_ids])
-                alternate-=location_weight*np.minimum(location_penalties(swapped_pose,swapped_wrist,anchor,self.arrays)[ids],2.)*word_templates[ids]
+                if len(ids):
+                    bank,norms=self._dtw_bank(ids)
+                    alternate=1-.5*dtw_distances(swapped,bank,template_norms=norms)
                 combined=similarity.copy();combined[ids]=np.maximum(similarity[ids],alternate)
                 winner=int(np.argmax(combined))
                 if combined[winner]>similarity[winner]:matching_pose,matching_wrist=swapped_pose,swapped_wrist
@@ -1568,8 +1190,6 @@ class HybridRecognizer:
                 required_both=self.arrays['template_hand_presence']
                 # One visible hand cannot validate a template requiring sustained two-hand evidence.
                 insufficient=(required_both>=.40) & ((both.mean()<np.maximum(.20,.50*required_both)) | (both.sum()<3))
-                if 'word_hand_features' in self.arrays:
-                    insufficient[word_templates]=(required_both[word_templates]>=.40)&(observed_pair_count<3)
                 similarity[insufficient]=-1.
 
             similarity=refine_finger_context_endpoints(similarity,current,shape,self.labels,self.arrays,self.config,p[0],self.active)
@@ -1587,14 +1207,11 @@ class HybridRecognizer:
                 shape_steps=(required_shape>.05) & (observed_shape>=np.maximum(.35*required_shape,.05))
             path_steps=(required_path>.02) & (wrist_motion>=np.maximum(.35*required_path,.02))
             has_steps=shape_steps | path_steps
-            # Word motion amplitude is not comparable to the preparation/lowering
-            # amplitude in dictionary videos. Retain relative gating for accents.
-            has_steps[word_templates]=(shape_motion>=.04 or wrist_motion>=.025)
             dynamic_templates=self.dynamic[self.arrays['temporal_y']]
             similarity[dynamic_templates & ~has_steps]=-1.
             window_scores=class_max(similarity,self.arrays['temporal_y'],len(self.labels))
             window_scores[~self.active]=-1.
-            eligible=self.dynamic & self.active & (window_scores>0) & (word_mask | endpoint_stable)
+            eligible=self.dynamic & self.active & (window_scores>0) & endpoint_stable
             dynamic_ready |= eligible
             window_scores[self.dynamic & ~eligible]=-1.
             temporal=np.maximum(temporal,window_scores)
@@ -1609,16 +1226,12 @@ class HybridRecognizer:
         if event_scores is not None:temporal=event_scores
         neural_static=np.full(len(self.labels),-1.,np.float32)
         neural_sequence=neural_static.copy()
-        word_neural_weight=float(self.config.get('word_policy',{}).get('neural_weight',0.)) if self.mode=='all' else 0.
-        if self.embed is not None and self.centers is not None and (max(float(self.setting('neural_weight',0.)),word_neural_weight)>0 or self.config.get('evaluate_neural_components',False)):
+        if self.embed is not None and self.centers is not None and (float(self.setting('neural_weight',0.))>0 or self.config.get('evaluate_neural_components',False)):
             has_dynamic=bool(np.any(self.dynamic & self.active))
             batch=np.stack([np.tile(current,(40,1)),resample(neural_pose)]) if has_dynamic else np.tile(current,(1,40,1))
             vectors=unit(self.embed(normalize_pose(batch,self.mean,self.std)))
             neural_static=vectors[0]@self.centers.T
             if has_dynamic:neural_sequence=vectors[1]@self.centers.T
-            if self.mode=='all' and np.any(word_mask & ~self.dynamic):
-                full_vector=unit(self.embed(normalize_pose(np.tile(full_current,(1,40,1)),self.mean,self.std)))
-                neural_static[word_mask]=(full_vector[0]@self.centers.T)[word_mask]
         return shape,temporal,neural_static,neural_sequence,dynamic_ready
     def combine(self,parts):
         shape,temporal,neural_static,neural_sequence,ready=parts
@@ -1631,20 +1244,6 @@ class HybridRecognizer:
         # Compare complete sequences against complete sequences. Do not require
         # DTW to beat a cosine measured on just the best static frame.
         ready_mask=np.full(len(self.labels),bool(ready),bool) if np.ndim(ready)==0 else np.asarray(ready,bool)
-        if self.mode=='all' and ready_mask.any():
-            # A complete word competes within the word vocabulary first. A
-            # transient letter pose is not evidence against a complete gesture.
-            word_mask=np.isin(self.labels,self.config.get('word_labels',[])) & self.active
-            policy=self.config.get('word_policy',{})
-            word_weight=float(policy.get('neural_weight',weight)) if self.embed is not None else 0.
-            word_scores=(1-word_weight)*temporal+word_weight*neural_sequence
-            word_scores[~word_mask | (self.dynamic & ~ready_mask)]=-1.
-            ids=np.flatnonzero(word_mask);order=ids[np.argsort(-word_scores[ids])]
-            if len(order):
-                top=int(order[0]);gap=float(word_scores[top]-word_scores[order[1]]) if len(order)>1 else 1.
-                minimum=float(policy.get('min_dynamic_score',.65));margin=float(policy.get('min_dynamic_margin',.07))
-                if self.dynamic[top] and ready_mask[top] and word_scores[top]>=minimum and gap>=margin:
-                    return word_scores
         if ready_mask.any():
             sequence_scores=(1-weight)*temporal+weight*neural_sequence
             sequence_scores[self.dynamic]-=float(self.setting('dynamic_penalty',.0))
@@ -1655,32 +1254,20 @@ class HybridRecognizer:
                 scores=sequence_scores
         return scores
     def predict(self,pose,wrist,windows=None,context=None,return_ready_mask=False):
-        if self.word_head is not None and self.mode in ('words','all'):
-            candidates=[(pose,wrist,context)] if windows is None else windows
-            word_scores,word_ready=self.word_head.predict(candidates)
-            order=np.argsort(-word_scores);top=int(order[0]);gap=float(word_scores[top]-word_scores[order[1]])
-            if self.mode=='words' or (word_scores[top]>=self.word_head.policy['min_score'] and gap>=self.word_head.policy['min_margin'] and word_ready[top]):
-                return word_scores,word_ready if return_ready_mask else bool(word_ready[top])
-            # The new word head owns words; do not silently reintroduce old DTW guesses.
-            original_active=self.active.copy();self.active[self.word_head.indices]=False
-            try:parts=self.components(pose,wrist,windows,context=context)
-            finally:self.active=original_active
-        else:parts=self.components(pose,wrist,windows,context=context)
+        parts=self.components(pose,wrist,windows,context=context)
         scores=self.combine(parts);ready=parts[-1]
-        if self.word_head is not None and self.mode=='all':
-            scores[self.word_head.indices]=-1.;ready=np.asarray(ready,bool).copy();ready[self.word_head.indices]=False
         if return_ready_mask:return scores,ready
         return scores,(bool(ready) if np.ndim(ready)==0 else bool(ready[int(np.argmax(scores))]))
 class LiveSession:
     """Exactly the same causal decision loop for webcam and notebook evaluation."""
-    def __init__(self,recognizer,legacy=False):
-        self.recognizer=recognizer;self.legacy=legacy;self.events=[]
+    def __init__(self,recognizer):
+        self.recognizer=recognizer;self.events=[]
         self.last_output=None;self.last_scores=None
         self.buffer=GestureBuffer(max_seconds=float(recognizer.config.get('buffer_seconds',6.)),sample_hz=float(recognizer.config.get('sample_hz',15)),
                                   gap_seconds=float(recognizer.config.get('tracking_gap_seconds',.60)),
                                   repair_gaps=recognizer.config.get('feature_pipeline') in TRACKED_PIPELINES)
         self.decision=StableDecision(recognizer.labels,float(recognizer.config.get('min_margin',.025)),float(recognizer.config.get('min_score',.55)),
-                                     float(recognizer.config.get('min_dynamic_margin',.035)),float(recognizer.config.get('min_dynamic_score',.45)),recognizer.dynamic_labels,recognizer.config.get('word_labels',[]))
+                                     float(recognizer.config.get('min_dynamic_margin',.035)),float(recognizer.config.get('min_dynamic_score',.45)),recognizer.dynamic_labels)
         self.hold=CompletedSignHold();self.reset()
     def reset(self):
         # Mode switches must refresh the decision thresholds as well as scores.
@@ -1689,8 +1276,6 @@ class LiveSession:
         self.decision.dynamic_margin=float(self.recognizer.setting('min_dynamic_margin',.035))
         self.decision.dynamic_minimum=float(self.recognizer.setting('min_dynamic_score',.45))
         self.decision.static_dwell=float(self.recognizer.setting('static_dwell',.25))
-        self.decision.word_policy=dict(self.recognizer.config.get('word_policy',{}))
-        if self.recognizer.word_head is not None:self.decision.word_policy.update(self.recognizer.word_head.policy)
         self.buffer.clear();self.decision.reset();self.hold.clear();self.output=None
         self.last_prediction=-np.inf;self.last_active=None;self.last_emitted=None
     def update(self,pose,wrist,now,allow_prediction=True,context=None):
@@ -1707,17 +1292,13 @@ class LiveSession:
         recent=list(self.buffer.frames)
         p=np.array([item[1] for item in recent]);w=np.array([item[2] for item in recent])
         anchor=np.array([item[3] for item in recent])
-        scores,ready=legacy_scores(self.recognizer,p) if self.legacy else self.recognizer.predict(p,w,self.buffer.windows(),context=anchor,return_ready_mask=True)
+        scores,ready=self.recognizer.predict(p,w,self.buffer.windows(),context=anchor,return_ready_mask=True)
         collision=self.recognizer.domain_collision(scores)
         confirmed,ranked,gap,reliable=self.decision.update(scores if collision is None else np.full_like(scores,-1.),now,ready)
         if collision is not None:
             ranked=np.argsort(-scores);gap=float(scores[ranked[0]]-scores[ranked[1]])
             self.decision.smoothed=scores.copy();self.decision.confirmed=None;confirmed=None
         probabilities=relative_probabilities(self.decision.smoothed,self.recognizer.config.get('temperature',.08))
-        # A remembered word is not a current reliable result when the new ranking
-        # disagrees or falls below the rejection thresholds.
-        if confirmed is not None and self.recognizer.labels[confirmed] in self.recognizer.config.get('word_labels',[]):
-            if not reliable or confirmed!=int(ranked[0]):confirmed=None
         shown_ready=bool(ready) if np.ndim(ready)==0 else bool(ready[int(ranked[0])])
         self.output=(confirmed,ranked,gap,reliable,probabilities,shown_ready)
         self.last_output=self.output;self.last_scores=self.decision.smoothed.copy()
@@ -1725,7 +1306,7 @@ class LiveSession:
         if confirmed is not None and confirmed!=self.last_emitted:
             self.events.append({'time':round(now,3),'label':self.recognizer.labels[confirmed]})
             self.last_emitted=confirmed
-            if self.recognizer.dynamic[confirmed] and self.recognizer.labels[confirmed] not in self.recognizer.config.get('word_labels',[]):
+            if self.recognizer.dynamic[confirmed]:
                 self.hold.capture(np.median(p[-3:],axis=0),now,np.median(w[-3:],axis=0));self.buffer.clear()
         return self.output
 # END SHARED SIGNVOICE CODE
@@ -1745,41 +1326,37 @@ def validate_runtime(config,folder):
         except metadata.PackageNotFoundError:
             actual='chưa cài'
         if actual!=expected:
-            # ARM has no 0.10.32 wheel. Only the pinned legacy bundle may use Tasks 1.0.0.
+            # ARM has no 0.10.32 wheel. Only the pinned glyph bundle may use Tasks 1.0.0.
             import platform,hashlib
             if (package=='mediapipe' and expected=='0.10.32' and actual=='1.0.0' and
                     platform.system()=='Linux' and platform.machine()=='aarch64' and
                     hashlib.sha256((Path(folder)/'recognizer_config.json').read_bytes()).hexdigest()==
-                    'af23aa8892a736db57dedf4ac0e688cdc22da1fbe160dfbcd937e05da2f8609b'):
+                    GLYPH_BUNDLE['manifest_sha256']):
                 continue
             mismatches.append(f'{package}: máy={actual}, train={expected}')
     if mismatches:
         executable="'"+sys.executable.replace("'","''")+"'"
         specs=' '.join(f'"{package}=={trained[package]}"' for package in ('mediapipe','opencv-contrib-python') if trained.get(package))
         install=f'& {executable} -m pip install --upgrade {specs}'
-        script="'"+str(Path(__file__).resolve()).replace("'","''")+"'"
-        model_dir="'"+str(Path(folder).resolve()).replace("'","''")+"'"
         raise RuntimeError('Thư viện trích xuất landmark không khớp bộ model:\n  '+
                            '\n  '.join(mismatches)+'\nĐóng chương trình rồi chạy trong PowerShell:\n'+
-                           install+f'\n& {executable} {script} --model-dir {model_dir} --check'+
+                           install+
                            '\nKhông cần train lại chỉ vì lỗi phiên bản thư viện. '
                            'Cảnh báo TensorFlow về GPU Windows/placeholder không phải nguyên nhân dừng này.')
 
 def load_bundle(folder):
     folder=Path(folder)
-    required=['embedding_model_v2.keras','prototypes_v2.json','train_mean.npy','train_std.npy']
-    missing=[name for name in required if not (folder/name).is_file()]
-    if missing:
-        raise FileNotFoundError('Thiếu file: '+', '.join(missing)+'. Tải lại ZIP từ cell 9.')
-    config_path=folder/'recognizer_config.json'
-    if config_path.is_file():
-        preview=json.loads(config_path.read_text(encoding='utf-8'))
-        if preview.get('schema')!=SCHEMA:
-            raise ValueError('Bộ model cũ khác schema V5. Chạy lại cell 1–9 trên Colab, giải nén đủ các file model từ ZIP mới và dùng test_camera.py đã cập nhật riêng.')
-        validate_runtime(preview,folder)
+    import hashlib
+    for name,expected in GLYPH_BUNDLE['files'].items():
+        path=folder/name
+        if path.is_symlink() or not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest()!=expected['sha256']:
+            raise ValueError(f'Thiếu hoặc sai tệp chữ/số {name}. Chạy python -m ai_service.install_model.')
+    config=json.loads((folder/'recognizer_config.json').read_text(encoding='utf-8'))
+    validate_runtime(config,folder)
+    arrays_path=folder/'recognizer_v5.npz'
     import tensorflow as tf
     custom=keras_custom_objects(tf)
-    model=tf.keras.models.load_model(folder/required[0],custom_objects=custom,compile=False)
+    model=tf.keras.models.load_model(folder/'embedding_model_v2.keras',custom_objects=custom,compile=False)
     if model.input_shape!=(None,40,126):
         raise ValueError(f'Sai input model: {model.input_shape}; cần (None,40,126).')
     mean=np.load(folder/'train_mean.npy',allow_pickle=False).astype(np.float32)
@@ -1796,195 +1373,59 @@ def load_bundle(folder):
     def embed(batch):
         return inference(tf.convert_to_tensor(batch,tf.float32)).numpy()
     embed(np.zeros((2,40,126),np.float32))
-    config_path=folder/'recognizer_config.json';arrays_path=folder/'recognizer_v5.npz'
-    if config_path.is_file()!=arrays_path.is_file():
-        raise ValueError('Thiếu một trong hai file hybrid. Giải nén đầy đủ ZIP mới.')
-    if config_path.is_file():
-        config=json.loads(config_path.read_text(encoding='utf-8'))
-        if config.get('schema')!=SCHEMA or config.get('labels')!=labels:
-            raise ValueError('Schema/danh sách nhãn không khớp bộ model.')
-        import hashlib
-        expected_hashes=set(required+['recognizer_v5.npz','hand_landmarker.task'])
-        if config.get('feature_pipeline') in ('stable_two_hand_v5',EXTRACTOR_VERSION):expected_hashes.add('face_detector.tflite')
-        if config.get('word_temporal'):expected_hashes.update({'word_temporal.keras','word_temporal_config.json'})
-        if set(config.get('sha256',{}))!=expected_hashes:
-            raise ValueError('Manifest thiếu checksum. Tải lại ZIP từ cell 9.')
-        for name,digest in config.get('sha256',{}).items():
-            path=folder/name
-            if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest()!=digest:
-                raise ValueError(f'{name} khác lần train trong manifest. Tải lại cả ZIP.')
-        with np.load(arrays_path,allow_pickle=False) as data:
-            arrays={key:data[key] for key in data.files}
-        sequence_version=int(np.asarray(arrays.get('sequence_version',1)).item())
-        if 'sequence_version' in config and int(config['sequence_version'])!=sequence_version:
-            raise ValueError('Phiên bản chuỗi trong config khác template. Thay đủ các file từ cùng ZIP cell 9.')
-        if config.get('feature_pipeline') in ('stable_two_hand_v5',EXTRACTOR_VERSION):
-            if sequence_version!=3 or not {'template_hand_presence','template_motion_evidence','template_location','template_location_valid','word_hand_features','word_hand_present','word_hand_geometry'}.issubset(arrays):
-                raise ValueError('Model thiếu thông tin chuỗi/tay của pipeline hiện tại. Chạy lại cell 4–9.')
-        if any(not np.isfinite(v).all() for v in arrays.values()):
-            raise ValueError('Template chứa NaN/Inf.')
-        if arrays['temporal'].ndim!=3 or len(arrays['temporal'])!=len(arrays['temporal_y']):
-            raise ValueError('Template sequence sai kích thước.')
-        if 'template_location' in arrays:
-            if arrays['template_location'].shape!=(len(arrays['temporal']),12) or arrays.get('template_location_valid',np.zeros(0)).shape!=(len(arrays['temporal']),6):
-                raise ValueError('Template vị trí ký hiệu sai kích thước; tải đủ ZIP mới.')
-        if 'word_hand_features' in arrays:
-            count=len(arrays['temporal']);dim=len(arrays['metric_mean'])+2
-            if arrays['word_hand_features'].shape!=(count,SEQUENCE_STEPS,2,dim) or arrays.get('word_hand_present',np.zeros(0)).shape!=(count,SEQUENCE_STEPS,2) or arrays.get('word_hand_geometry',np.zeros(0)).shape!=(count,SEQUENCE_STEPS,4):
-                raise ValueError('Template quan sát từng tay sai kích thước; tải cả ZIP mới.')
-        dim=shape_descriptor(np.zeros((1,126),np.float32)).shape[1]
-        if (arrays['static'].shape!=(len(arrays['static_y']),dim) or
-            arrays['temporal'].shape[1:]!=(SEQUENCE_STEPS,dim+(8 if int(np.asarray(arrays.get('sequence_version',1)).item())>=2 else 4)) or
-            arrays['metric_mean'].shape!=(dim,) or arrays['metric_std'].shape!=(dim,) or
-            np.any(arrays['metric_std']<=0)):
-            raise ValueError('Template/metric không khớp schema V5.')
-        for key in ('static_y','temporal_y'):
-            if arrays[key].ndim!=1 or np.any(arrays[key]<0) or np.any(arrays[key]>=len(labels)):
-                raise ValueError('Template chứa class index không hợp lệ.')
-        # Validation deliberately collects neural components for weight search.
-        # Runtime must not execute a neural branch whose selected weight is zero.
-        config=dict(config);config['evaluate_neural_components']=False
-        recognizer=HybridRecognizer(labels,arrays,config,embed,centers,mean,std)
-        if config.get('word_temporal'):
-            word_config=json.loads((folder/'word_temporal_config.json').read_text(encoding='utf-8'))
-            if word_config.get('version')!=WORD_TEMPORAL_VERSION or word_config.get('steps')!=WORD_TEMPORAL_STEPS or set(word_config.get('labels',[]))!=set(config.get('word_labels',[])) or len(word_config['labels'])!=len(set(word_config['labels'])):
-                raise ValueError('Word model/config không khớp bộ model. Giải nén đủ ZIP mới.')
-            word_model=tf.keras.models.load_model(folder/'word_temporal.keras',compile=False)
-            if word_model.input_shape!=[(None,WORD_TEMPORAL_STEPS,126),(None,WORD_TEMPORAL_STEPS,19)] or word_model.output_shape!=(None,len(word_config['labels'])+1):
-                raise ValueError('Sai input/output của model từ sinh hoạt.')
-            @tf.function(input_signature=[tf.TensorSpec((None,WORD_TEMPORAL_STEPS,126),tf.float32),tf.TensorSpec((None,WORD_TEMPORAL_STEPS,19),tf.float32)])
-            def word_graph(shape,motion):return word_model([shape,motion],training=False)
-            def word_infer(inputs):return word_graph(tf.convert_to_tensor(inputs[0]),tf.convert_to_tensor(inputs[1])).numpy()
-            word_infer([np.zeros((1,WORD_TEMPORAL_STEPS,126),np.float32),np.zeros((1,WORD_TEMPORAL_STEPS,19),np.float32)])
-            recognizer.word_head=TemporalWordHead(labels,word_config,word_infer,embed=embed,centers=centers,mean=mean,std=std)
-        return recognizer,False
-    print('Đang dùng model cũ: đã sửa buffer/ổn định hiển thị; cần train và tải ZIP mới để dùng hybrid.')
-    return HybridRecognizer(labels,{},dict(neural_weight=1.,temperature=.08,min_score=.55,min_margin=.025),embed,centers,mean,std),True
+    if config.get('schema')!=SCHEMA or config.get('labels')!=labels:
+        raise ValueError('Schema/danh sách nhãn không khớp bộ model.')
+    with np.load(arrays_path,allow_pickle=False) as data:
+        arrays={key:data[key] for key in ('static','static_y','temporal','temporal_y','metric_mean','metric_std',
+                'sequence_version','template_hand_presence','template_motion_evidence')}
+    sequence_version=int(np.asarray(arrays.get('sequence_version',1)).item())
+    if 'sequence_version' in config and int(config['sequence_version'])!=sequence_version:
+        raise ValueError('Phiên bản chuỗi trong config khác template. Thay đủ các file từ cùng ZIP cell 9.')
+    if config.get('feature_pipeline') in ('stable_two_hand_v5',EXTRACTOR_VERSION):
+        if sequence_version!=3 or not {'template_hand_presence','template_motion_evidence'}.issubset(arrays):
+            raise ValueError('Model thiếu thông tin chuỗi/tay của pipeline hiện tại. Chạy lại cell 4–9.')
+    if any(not np.isfinite(v).all() for v in arrays.values()):
+        raise ValueError('Template chứa NaN/Inf.')
+    if arrays['temporal'].ndim!=3 or len(arrays['temporal'])!=len(arrays['temporal_y']):
+        raise ValueError('Template sequence sai kích thước.')
+    dim=shape_descriptor(np.zeros((1,126),np.float32)).shape[1]
+    if (arrays['static'].shape!=(len(arrays['static_y']),dim) or
+        arrays['temporal'].shape[1:]!=(SEQUENCE_STEPS,dim+(8 if int(np.asarray(arrays.get('sequence_version',1)).item())>=2 else 4)) or
+        arrays['metric_mean'].shape!=(dim,) or arrays['metric_std'].shape!=(dim,) or
+        np.any(arrays['metric_std']<=0)):
+        raise ValueError('Template/metric không khớp schema V5.')
+    for key in ('static_y','temporal_y'):
+        if arrays[key].ndim!=1 or np.any(arrays[key]<0) or np.any(arrays[key]>=len(labels)):
+            raise ValueError('Template chứa class index không hợp lệ.')
+    # Keep template rows, finger endpoints and class indices aligned when
+    # extracting the glyph subset of the shared training export.
+    glyphs=np.array([len(name)==1 for name in labels])
+    index=np.cumsum(glyphs)-1
+    for bank,keys in [('static',['static']),('temporal',['temporal','template_hand_presence','template_motion_evidence'])]:
+        y=arrays[bank+'_y']
+        keep=glyphs[y]
+        arrays[bank+'_y']=index[y[keep]]
+        for key in keys:arrays[key]=arrays[key][keep]
+        if bank=='temporal':
+            rule=config['finger_context_refiner']
+            for key in ('start_features','start_valid','endpoint_features','endpoint_valid'):
+                rule[key]=np.asarray(rule[key])[keep].tolist()
+    for name in ('digit_anatomy_refiner','static_anatomy_refiner'):
+        rule=config[name]
+        y=np.asarray(rule['feature_y'])
+        rule['features']=np.asarray(rule['features'])[glyphs[y]].tolist()
+        rule['feature_y']=index[y[glyphs[y]]].tolist()
+    labels=[name for name in labels if len(name)==1]
+    centers=centers[glyphs]
+    config={key:value for key,value in config.items() if not key.startswith('word_')}
+    config['labels']=labels
+    config['dynamic_labels']=[name for name in config['dynamic_labels'] if name in labels]
+    config['sha256']=GLYPH_HASHES
+    # Validation deliberately collects neural components for weight search.
+    # Runtime must not execute a neural branch whose selected weight is zero.
+    config=dict(config);config['evaluate_neural_components']=False
+    return HybridRecognizer(labels,arrays,config,embed,centers,mean,std)
 
-def legacy_scores(recognizer,pose):
-    batch=np.stack([np.tile(np.median(pose[-3:],axis=0),(40,1)),resample(pose)])
-    vectors=unit(recognizer.embed(normalize_pose(batch,recognizer.mean,recognizer.std)))
-    scores=vectors@recognizer.centers.T
-    movement=np.max(np.linalg.norm(pose-pose[0],axis=1))/np.sqrt(126) if len(pose)>5 else 0.
-    ready=bool(len(pose)>=6 and movement>.025)
-    result=scores[0].copy()
-    result[recognizer.dynamic]=scores[1,recognizer.dynamic]-.04 if ready else -1.
-    return result,ready
-
-def create_landmarker(folder,video=True,opencv_assist=False):
-    task=Path(folder)/'hand_landmarker.task'
-    if not task.is_file():raise FileNotFoundError('Thiếu hand_landmarker.task; giải nén ZIP từ cell 9.')
-    return ResilientHandLandmarker(task,video,opencv_assist)
-
-def opencv_demo_panel(frame,hands=(),motion=None,mirror=True):
-    """Display image evidence used for recovery, with the webcam's orientation."""
-    import cv2
-    h,w=frame.shape[:2];tile=cv2.resize(frame,(480,round(h*480/w)))
-    gray=cv2.cvtColor(tile,cv2.COLOR_BGR2GRAY)
-    lab=cv2.cvtColor(tile,cv2.COLOR_BGR2LAB)
-    lab[:,:,0]=cv2.createCLAHE(clipLimit=2.,tileGridSize=(8,8)).apply(lab[:,:,0])
-    enhanced=cv2.cvtColor(lab,cv2.COLOR_LAB2BGR)
-    marked=tile.copy();height,width=marked.shape[:2]
-    links=[(0,1),(1,2),(2,3),(3,4),(0,5),(5,6),(6,7),(7,8),(5,9),(9,10),(10,11),(11,12),(9,13),(13,14),(14,15),(15,16),(13,17),(0,17),(17,18),(18,19),(19,20)]
-    for hand in hands:
-        points=[(int(p.x*width),int(p.y*height)) for p in hand]
-        for a,b in links:cv2.line(marked,points[a],points[b],(0,220,0),2)
-        for p in points:cv2.circle(marked,p,3,(0,255,255),-1)
-        xy=np.asarray(points);lo=xy.min(axis=0);hi=xy.max(axis=0)
-        cv2.rectangle(marked,tuple(lo),tuple(hi),(255,180,0),2)
-    flow=tile.copy();mask=np.zeros(gray.shape,np.uint8)
-    if motion is not None:
-        for a,b in motion.arrows:
-            a=tuple(np.round(a*[width/w,height/h]).astype(int));b=tuple(np.round(b*[width/w,height/h]).astype(int))
-            cv2.arrowedLine(flow,a,b,(0,255,255),2,tipLength=.35)
-        if motion.motion_mask is not None:mask=cv2.resize(motion.motion_mask,(width,height),interpolation=cv2.INTER_NEAREST)
-    tiles=[marked,enhanced,flow,cv2.cvtColor(mask,cv2.COLOR_GRAY2BGR)]
-    if mirror:tiles=[cv2.flip(im,1) for im in tiles]
-    for im,title in zip(tiles,['Hand ROI: actual detections','CLAHE: contrast for fallback','LK optical flow: image motion','Motion inside tracked hand regions']):
-        cv2.rectangle(im,(0,0),(im.shape[1],28),(20,20,20),-1);cv2.putText(im,title,(8,19),cv2.FONT_HERSHEY_SIMPLEX,.45,(255,255,255),1)
-    return np.concatenate([np.concatenate(tiles[:2],axis=1),np.concatenate(tiles[2:],axis=1)],axis=0)
-
-def camera_region_from_recording(frame):
-    """Remove the SignVoice title/status panel, undo display mirroring, and inpaint baked-in green dots."""
-    import cv2
-    rows=np.flatnonzero(np.mean(frame.mean(axis=2)<40,axis=1)>.96)
-    rows=rows[rows>max(136,int(frame.shape[0]*.15))]
-    if not len(rows):raise ValueError('--screen-recording: không tìm thấy ranh giới camera/panel SignVoice; dùng video camera gốc nếu không phải bản ghi cửa sổ.')
-    end=int(rows[0]);top=36
-    if end-top<100:raise ValueError('Vùng camera trong bản ghi quá nhỏ.')
-    cam=cv2.flip(frame[top:end,2:-2],1)
-    b,g,r=cam[:,:,0],cam[:,:,1],cam[:,:,2]
-    green_mask=((g>200)&(r<80)&(b<80)).astype(np.uint8)*255
-    if np.any(green_mask):
-        green_mask=cv2.dilate(green_mask,np.ones((5,5),np.uint8))
-        cam=cv2.inpaint(cam,green_mask,3,cv2.INPAINT_TELEA)
-    return cam
-
-def display_text(frame,lines,below=False,refresh_hz=0.):
-    import cv2
-    top=0
-    if below:
-        # Render only the status panel; never cache camera pixels or spend PIL
-        # layout time on every captured frame. Critical mode changes invalidate it.
-        height=40+max(16,len(lines))*30
-        key=(frame.shape[1],height,tuple((line,tuple(color)) for line,color in lines))
-        cache=getattr(display_text,'panel_cache',None);now=time.monotonic()
-        mode_line=next((line for line,_ in lines if line.startswith('Chế độ:')),None)
-        reuse=cache is not None and cache['key'][:2]==key[:2] and cache['mode']==mode_line
-        reuse=reuse and (cache['key']==key or (refresh_hz>0 and now-cache['stamp']<1/refresh_hz))
-        if not reuse:
-            panel=np.full((height,frame.shape[1],3),25,np.uint8)
-            panel=display_text(panel,lines)
-            cache={'key':key,'panel':panel,'stamp':now,'mode':mode_line}
-            display_text.panel_cache=cache
-        return np.concatenate((frame,cache['panel']),axis=0)
-    else:
-        cv2.rectangle(frame,(8,8),(min(frame.shape[1]-8,650),min(frame.shape[0]-8,40+len(lines)*30)),(25,25,25),-1)
-    try:
-        from PIL import Image,ImageDraw,ImageFont
-        font_paths=['C:/Windows/Fonts/arial.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf']
-        if not hasattr(display_text,'font'):display_text.font=next(ImageFont.truetype(p,22) for p in font_paths if Path(p).is_file())
-        font=display_text.font
-        image=Image.fromarray(cv2.cvtColor(frame,cv2.COLOR_BGR2RGB));draw=ImageDraw.Draw(image)
-        for i,(line,color) in enumerate(lines):
-            draw.text((18,top+16+i*30),line,font=font,fill=color)
-        return cv2.cvtColor(np.asarray(image),cv2.COLOR_RGB2BGR)
-    except (ImportError,StopIteration,OSError):
-        import unicodedata
-        translations={'ă':'a(','â':'a^','ê':'e^','ô':'o^','ơ':'o+','ư':'u+','đ':'d-'}
-        for i,(line,color) in enumerate(lines):
-            for key,value in translations.items():line=line.replace(key,value).replace(key.upper(),value.upper())
-            line=unicodedata.normalize('NFKD',line).encode('ascii','ignore').decode()
-            cv2.putText(frame,line,(18,top+38+i*30),cv2.FONT_HERSHEY_SIMPLEX,.65,color[::-1],2)
-        return frame
-
-class LatestCameraFrame:
-    """Read the camera continuously and keep one newest frame, without a video backlog."""
-    def __init__(self,cap):
-        import threading
-        self.cap=cap;self.condition=threading.Condition();self.latest=None
-        self.index=0;self.consumed=0;self.stopped=False;self.capture_times=deque(maxlen=60)
-        self.thread=threading.Thread(target=self._capture,daemon=True);self.thread.start()
-    def _capture(self):
-        while not self.stopped:
-            ok,frame=self.cap.read();stamp=time.monotonic()
-            with self.condition:
-                if not ok:self.stopped=True;self.condition.notify_all();break
-                self.latest=(frame,stamp);self.index+=1;self.capture_times.append(stamp);self.condition.notify_all()
-    def measured_fps(self):
-        with self.condition:
-            t=list(self.capture_times)
-        return (len(t)-1)/(t[-1]-t[0]) if len(t)>1 and t[-1]>t[0] else 0.
-    def read(self):
-        with self.condition:
-            ready=self.condition.wait_for(lambda:self.index!=self.consumed or self.stopped,timeout=2.)
-            if not ready or self.index==self.consumed:return False,None,None
-            self.consumed=self.index;frame,stamp=self.latest
-            return True,frame,stamp
-    def close(self):
-        self.stopped=True;self.cap.release()
-        with self.condition:self.condition.notify_all()
-        self.thread.join(timeout=2.)
 
 class SigningContextWorker:
     """Update the coarse anchor without blocking the webcam detector loop."""
@@ -2022,452 +1463,3 @@ class SigningContextWorker:
     def close(self):
         with self.condition:self.stopped=True;self.condition.notify_all()
         self.thread.join(timeout=3.)
-
-class LiveRecognitionWorker:
-    """Keep hand detection responsive while sequence matching runs independently."""
-    def __init__(self,session):
-        import threading
-        self.session=session;self.condition=threading.Condition();self.pending=deque(maxlen=180)
-        self.generation=0;self.applied_generation=0;self.mode=session.recognizer.mode
-        self.snapshot=(None,None,False,None,None);self.error=None;self.stopped=False
-        self.event_start=len(session.events)
-        self.thread=threading.Thread(target=self._run,daemon=True);self.thread.start()
-    def submit(self,pose,wrist,now,context=None):
-        with self.condition:
-            anchor=np.zeros(4,np.float32) if context is None else np.asarray(context,np.float32)
-            self.pending.append((pose.copy(),wrist.copy(),now,anchor.copy()));self.condition.notify_all()
-    def reset(self,mode=None):
-        with self.condition:
-            if mode is not None:self.mode=mode
-            self.generation+=1;self.pending.clear();self.snapshot=(None,None,False,None,None)
-            self.condition.notify_all()
-    def poll(self):
-        with self.condition:
-            if self.error is not None:raise RuntimeError('Nhận diện chuỗi bị lỗi: '+str(self.error))
-            return self.snapshot
-    def _run(self):
-        try:
-            while True:
-                with self.condition:
-                    self.condition.wait_for(lambda:self.pending or self.generation!=self.applied_generation or self.stopped)
-                    if self.stopped:return
-                    generation=self.generation;mode=self.mode;batch=list(self.pending);self.pending.clear()
-                if generation!=self.applied_generation:
-                    self.session.recognizer.set_mode(mode);self.session.reset();self.applied_generation=generation
-                    self.event_start=len(self.session.events)
-                # Retain every sampled observation, including dropouts. Only classification
-                # is deferred to the newest observation when several frames arrived together.
-                for i,(pose,wrist,now,anchor) in enumerate(batch):
-                    self.session.update(pose,wrist,now,allow_prediction=i==len(batch)-1,context=anchor)
-                output=self.session.output
-                scores=None if self.session.decision.smoothed is None else self.session.decision.smoothed.copy()
-                collision=None if scores is None else self.session.recognizer.domain_collision(scores)
-                with self.condition:
-                    if generation==self.generation:
-                        completed=self.session.events[-1].copy() if len(self.session.events)>self.event_start else None
-                        self.snapshot=(output,scores,self.session.hold.anchor is not None,collision,completed)
-        except Exception as exc:
-            with self.condition:self.error=exc
-    def close(self):
-        with self.condition:self.stopped=True;self.condition.notify_all()
-        self.thread.join(timeout=3.)
-
-def main():
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--model-dir',type=Path,default=Path(__file__).resolve().parent)
-    parser.add_argument('--camera',type=int,default=0)
-    parser.add_argument('--mode',choices=['all','letters','digits','words'],default='all')
-    parser.add_argument('--legacy-words',action='store_true',help='Compare with the old word DTW engine instead of the new temporal word model.')
-    parser.add_argument('--takes',type=int,default=1)
-    parser.add_argument('--check',action='store_true')
-    parser.add_argument('--image',type=Path)
-    parser.add_argument('--video',type=Path)
-    parser.add_argument('--record',metavar='LABEL')
-    parser.add_argument('--seconds',type=float,default=4.)
-    parser.add_argument('--min-hand-radius',type=float,default=.055,help='Minimum visible hand size when no face anchor is available.')
-    parser.add_argument('--processing-width',type=int,default=640,help='Camera/image processing width; keeps the original aspect ratio.')
-    parser.add_argument('--capture-fps',type=float,default=30.,help='Requested webcam FPS; the actual measured capture rate is displayed.')
-    parser.add_argument('--opencv-demo',action='store_true',help='Show hand ROIs, contrast, optical flow and image motion beside the camera.')
-    parser.add_argument('--opencv-assist',action='store_true',help='Use optical flow to guide missing-hand search; experimental, adds image processing work.')
-    parser.add_argument('--show-relative-scores',action='store_true',help='Show uncalibrated relative percentages as well as similarity.')
-    parser.add_argument('--diagnostics-dir',type=Path,help='Opt-in: save camera images BEFORE overlays, timestamps and recognition results for replay; never adds them to training.')
-    parser.add_argument('--video-roi',type=int,nargs=4,metavar=('X','Y','WIDTH','HEIGHT'),help='Exact camera rectangle in a multi-window screen recording; requires --screen-recording.')
-    parser.add_argument('--screen-recording',action='store_true',help='For --video containing the SignVoice window: crop its camera panel and undo mirroring.')
-    parser.add_argument('--embed-weight',type=float,choices=[0.,.8,1.],default=None,help='Diagnostic only: TCN (0), guarded fusion (0.8), prototype-only (1). Complete verified bundle required.')
-    args=parser.parse_args()
-    if args.screen_recording and not args.video:parser.error('--screen-recording cần --video.')
-    if args.video_roi and not args.screen_recording:parser.error('--video-roi cần --screen-recording.')
-    if not 320<=args.processing_width<=1280:parser.error('--processing-width phải từ 320 đến 1280.')
-    if not 5<=args.capture_fps<=120:parser.error('--capture-fps phải từ 5 đến 120.')
-    if not .01<=args.min_hand_radius<=.25:parser.error('--min-hand-radius phải từ 0.01 đến 0.25.')
-    if args.record:
-        if not np.isfinite(args.seconds) or not .5<=args.seconds<=30:parser.error('--seconds phải từ 0.5 đến 30.')
-        if not 1<=args.takes<=20:parser.error('--takes phải từ 1 đến 20.')
-        for take in range(args.takes):
-            print(f'Lượt {take+1}/{args.takes}')
-            import cv2
-            # This action is opt-in: it never records during ordinary recognition.
-            import csv,unicodedata
-            label=unicodedata.normalize('NFC',args.record.strip().lower())
-            if not label or any(c in label for c in '/\\\r\n'):
-                parser.error('Nhãn không hợp lệ.')
-            out=args.model_dir/'personal_samples';out.mkdir(exist_ok=True)
-            cap=cv2.VideoCapture(args.camera)
-            if not cap.isOpened():raise RuntimeError('Không mở được camera.')
-            writer=None;path=out/(label+'_'+str(time.time_ns())+'.mp4')
-            start=time.monotonic();times=[]
-            print('Chuẩn bị 2 giây; sau đó làm TRỌN ký hiệu trong',args.seconds,'giây.')
-            try:
-                while True:
-                    ok,frame=cap.read()
-                    if not ok:raise RuntimeError('Không đọc được camera.')
-                    elapsed=time.monotonic()-start
-                    if elapsed>=2:
-                        if writer is None:
-                            h,w=frame.shape[:2];writer=cv2.VideoWriter(str(path),cv2.VideoWriter_fourcc(*'mp4v'),15,(w,h))
-                            if not writer.isOpened():raise RuntimeError('Không tạo được video.')
-                        # Limit recording cadence to the declared video FPS.
-                        if not times or elapsed-times[-1]>=1/15:
-                            writer.write(frame);times.append(elapsed)
-                    shown=display_text(cv2.flip(frame,1),[(f'{label}: '+('Chuẩn bị' if elapsed<2 else 'Đang ghi'),(255,255,0))])
-                    cv2.imshow('SignVoice - Record',shown)
-                    if cv2.waitKey(1)&0xff==ord('q') or elapsed>=2+args.seconds:break
-            finally:
-                cap.release()
-                if writer:writer.release()
-                cv2.destroyAllWindows()
-            if len(times)>=6:
-                csv_path=out/'labels.csv';new=not csv_path.exists()
-                with csv_path.open('a',encoding='utf-8',newline='') as f:
-                    csv_writer=csv.writer(f)
-                    if new:csv_writer.writerow(['VIDEO','LABEL'])
-                    csv_writer.writerow([path.name,label])
-                print('Đã lưu:',path,'; nén thư mục personal_samples và đưa ZIP vào PROJECT_DIR trên Drive.')
-            else:
-                if path.exists():path.unlink()
-                print('Clip quá ngắn, chưa thêm vào dataset.')
-        if (out/'labels.csv').is_file():
-            import zipfile
-            archive=args.model_dir/'personal_samples.zip'
-            with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED) as z:
-                z.write(out/'labels.csv',arcname='personal_samples/labels.csv')
-                for sample in sorted(out.glob('*.mp4')):z.write(sample,arcname='personal_samples/'+sample.name)
-            print('Đã đóng gói mẫu webcam:',archive)
-            print('Đưa ZIP này vào Train_AI_SignVoice trên Drive, chạy Colab 1–9 rồi tải model mới.')
-        return
-    recognizer,legacy=load_bundle(args.model_dir)
-    # Overrides are diagnostic only; never disable checksum or delete bundle files.
-    if args.embed_weight is not None:
-        if recognizer.word_head is None:raise ValueError('No word head in this bundle')
-        recognizer.word_head.policy['embed_weight']=args.embed_weight
-        print('EXPERIMENTAL score override; not a calibrated webcam operating point:',args.embed_weight)
-    if args.legacy_words:recognizer.word_head=None
-    recognizer.set_mode(args.mode)
-    outdated_model=(not legacy and recognizer.config.get('feature_pipeline')!=EXTRACTOR_VERSION)
-    if outdated_model:
-        print('MODEL CHƯA CẬP NHẬT: '+str(recognizer.config.get('feature_pipeline'))+
-              '; code hiện tại '+EXTRACTOR_VERSION+'. Chạy lại Colab 1–9, tải ZIP cell 9 và thay đủ các file model.')
-    print(f'Bundle OK: {len(recognizer.labels)} nhãn; schema={"legacy" if legacy else SCHEMA}.')
-    if recognizer.config.get('word_labels'):
-        print('Word engine:',WORD_TEMPORAL_VERSION if recognizer.word_head else 'DTW cũ; cần train lại Colab 4–9 để có model từ mới.')
-        if recognizer.word_head:
-            print('WORD runtime:',WORD_RUNTIME_VERSION)
-            print('WORD policy:',recognizer.word_head.policy)
-            print('WORD TCN còn thử nghiệm; điểm softmax chưa được hiệu chỉnh thành xác suất nhận đúng webcam.')
-            sampling=recognizer.word_head.config.get('training_sampling',{})
-            report=recognizer.word_head.config.get('multivsl_training',{})
-            validation=recognizer.word_head.config.get('validation_labels',0)
-            print('Độ phủ đánh giá từ:',validation,'/',len(recognizer.word_head.names),'nhãn có VAL;',
-                  sampling.get('two_video_words','?'),'nhãn chỉ có 2 video TRAIN.')
-            if report:print('Model đang dùng:',report.get('selected_for_export','không rõ'),'; nhánh Multi-VSL không tự thêm nhãn từ tiếng Việt.')
-    if not legacy:
-        print('U/V geometry:', 'ON' if recognizer.config.get('finger_spread_refiner',{}).get('enabled') else 'OFF',
-              '| Finger context:', 'ON' if recognizer.config.get('finger_context_refiner',{}).get('enabled') else 'OFF')
-    import cv2
-    cv2.setNumThreads(1)
-    import mediapipe as mp
-    if recognizer.config.get('word_labels') and not args.video and not args.image and not args.check and args.mode=='all':
-        print('Để thử từ sinh hoạt, chọn W hoặc chạy --mode words. Nhãn xin chào trong dataset là chào.')
-    if args.check:
-        with create_landmarker(args.model_dir,False):
-            pass
-        face_path=args.model_dir/'face_detector.tflite'
-        if face_path.is_file():
-            face_check=SigningContextTracker(face_path);face_check.close()
-            print('MediaPipe face model OK.')
-        print('MediaPipe/task OK. Có thể chạy camera.')
-        print('Từ sinh hoạt trong bundle:',len(recognizer.config.get('word_labels',[])))
-        print('Theo dõi hai tay:',recognizer.config.get('feature_pipeline','bản cũ; chạy lại Colab 1–9 để cập nhật'))
-        print('Phiên bản code:',EXTRACTOR_VERSION,'| Chuỗi model:',int(np.asarray(recognizer.arrays.get('sequence_version',1)).item()))
-        if recognizer.config.get('word_policy_validation'):
-            print('Đánh giá riêng chế độ W:',recognizer.config['word_policy_validation'])
-        audit=recognizer.config.get('word_train_diagnostic')
-        if audit:
-            print('Kiểm tra lại mẫu TRAIN từ:',audit['correct'],'/',audit['labels'],'(không phải accuracy webcam).')
-            print('Từ chưa qua kiểm tra TRAIN:',sorted({row['label'] for row in audit.get('failures',[])}))
-        if recognizer.config.get('feature_pipeline')!=EXTRACTOR_VERSION:
-            print('Model chưa dùng toàn bộ cải tiến hiện tại: chạy lại Colab 4–9 và tải đủ các file ZIP mới.')
-        for label in ('chào','tạm biệt'):
-            info=recognizer.config.get('train_hand_usage',{}).get(label,{})
-            if info:print(label,'— tỷ lệ khung TRAIN có hai tay:',round(100*info.get('two_hand_fraction',0),1),'%')
-        return
-    if args.image:
-        image=cv2.imread(str(args.image))
-        if image is None:raise ValueError('Không đọc được ảnh.')
-        with create_landmarker(args.model_dir,False) as detector:
-            result=detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB,data=cv2.cvtColor(image,cv2.COLOR_BGR2RGB)))
-        h,w=image.shape[:2];p,g,_=features_from_result(result,w,h,legacy,allow_low_hands=True,keep_both_hands=recognizer.config.get('feature_pipeline') in TRACKED_PIPELINES)
-        if not np.any(p):raise ValueError('Không có bàn tay hợp lệ trong ảnh.')
-        scores,ready=legacy_scores(recognizer,np.tile(p,(40,1))) if legacy else recognizer.predict(np.tile(p,(40,1)),np.tile(g,(40,1)),windows=[])
-        print([(recognizer.labels[i],round(float(scores[i]),4)) for i in np.argsort(-scores)[:3]])
-        print('Ảnh đơn chỉ kiểm tra tư thế tĩnh; không đánh giá được ký hiệu hai bước.')
-        return
-    cap=cv2.VideoCapture(str(args.video) if args.video else args.camera)
-    if not cap.isOpened():raise RuntimeError('Không mở được video/camera; kiểm tra --camera hoặc quyền camera Windows.')
-    if not args.video:
-        cap.set(cv2.CAP_PROP_BUFFERSIZE,1)
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH,args.processing_width)
-        cap.set(cv2.CAP_PROP_FRAME_HEIGHT,round(args.processing_width*.75))
-        cap.set(cv2.CAP_PROP_FPS,args.capture_fps)
-        print(f'Camera thương lượng: {int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))}×{int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))}; FPS driver {cap.get(cv2.CAP_PROP_FPS):.1f}. FPS đo tay hiển thị riêng.')
-    session=LiveSession(recognizer,legacy)
-    stable_tracking=recognizer.config.get('feature_pipeline') in TRACKED_PIPELINES
-    tracker=HandSlotTracker() if stable_tracking else None
-    timestamp=-1;start=time.monotonic();frame_no=0
-    capture=LatestCameraFrame(cap) if not args.video else None
-    recognition=LiveRecognitionWorker(session) if capture else None
-    processing_times=deque(maxlen=30);last_loop=None
-    face_model=args.model_dir/'face_detector.tflite'
-    face_model=face_model if face_model.is_file() else None
-    signer_context=SigningContextWorker(face_model) if capture else SigningContextTracker(face_model)
-    fps=cap.get(cv2.CAP_PROP_FPS);fps=fps if np.isfinite(fps) and fps>0 else 30.
-    frame_times=None
-    if args.video:
-        sidecar=args.video.with_suffix('.json')
-        if sidecar.is_file():
-            info=json.loads(sidecar.read_text(encoding='utf-8'))
-            if info.get('kind')=='SignVoiceCameraDiagnostic':
-                frame_times=np.asarray(info['frame_times'],float)
-                if not len(frame_times) or not np.isfinite(frame_times).all() or np.any(np.diff(frame_times)<=0):
-                    raise ValueError('Timestamp trong bản ghi chẩn đoán không hợp lệ.')
-    diagnostic_writer=None;diagnostic_path=None;diagnostic_rows=[];diagnostic_times=[]
-    window_sized=False
-    event_start=len(session.events)
-    segment_recording=False
-    segment_buffer=[]
-    segment_result=None
-    if not args.video or args.opencv_demo:cv2.namedWindow('SignVoice - Stable Hybrid',cv2.WINDOW_NORMAL)
-    try:
-        with create_landmarker(args.model_dir,True,args.opencv_assist or args.opencv_demo) as detector:
-            while True:
-                if capture:ok,raw,captured_at=capture.read()
-                else:ok,raw=cap.read();captured_at=None
-                if not ok:break
-                if args.screen_recording:
-                    if args.video_roi:
-                        x,y,rw,rh=args.video_roi
-                        if x<0 or y<0 or rw<100 or rh<100 or x+rw>raw.shape[1] or y+rh>raw.shape[0]:
-                            raise ValueError('--video-roi vượt khung video hoặc vùng camera quá nhỏ.')
-                        raw=cv2.flip(raw[y:y+rh,x:x+rw],1)
-                    else:raw=camera_region_from_recording(raw)
-                if raw.shape[1]>args.processing_width:
-                    scale=args.processing_width/raw.shape[1];raw=cv2.resize(raw,(round(raw.shape[1]*scale),round(raw.shape[0]*scale)))
-                frame_no+=1
-                if frame_times is not None and frame_no>len(frame_times):raise ValueError('Video và timestamp chẩn đoán không khớp số khung.')
-                now=float(frame_times[frame_no-1]) if frame_times is not None else frame_no/fps if args.video else captured_at-start
-                if last_loop is not None:processing_times.append(time.monotonic()-last_loop)
-                last_loop=time.monotonic()
-                timestamp=max(timestamp+1,int(now*1000))
-                display_mode=recognition.mode if recognition else recognizer.mode
-                anchor=signer_context.update(raw,now) if display_mode in ('all','words') else np.zeros(4,np.float32)
-                detector.target_hands=1 if display_mode in ('digits','letters') else 2
-                detector.search_regions=display_mode not in ('digits','letters')
-                result=detector.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB,data=cv2.cvtColor(raw,cv2.COLOR_BGR2RGB)),timestamp)
-                h,w=raw.shape[:2];observed_hands=len(result.hand_landmarks or [])
-                result=foreground_hand_result(result,w,h,anchor,args.min_hand_radius)
-                ignored_hands=observed_hands-len(result.hand_landmarks)
-                pose,wrist,hands=features_from_result(result,w,h,legacy,allow_low_hands=True,tracker=tracker,now=now,keep_both_hands=stable_tracking)
-                if segment_recording:
-                    segment_buffer.append((pose.copy(),wrist.copy(),anchor.copy(),float(now)))
-                if recognition:
-                    recognition.submit(pose,wrist,now,anchor)
-                    output,shown_scores,is_held,collision,last_completed=recognition.poll()
-                else:
-                    output=session.update(pose,wrist,now,context=anchor)
-                    shown_scores=session.decision.smoothed;is_held=session.hold.anchor is not None
-                    collision=None if shown_scores is None else recognizer.domain_collision(shown_scores)
-                    last_completed=session.events[-1] if len(session.events)>event_start else None
-                if args.diagnostics_dir:
-                    if diagnostic_writer is None:
-                        args.diagnostics_dir.mkdir(parents=True,exist_ok=True)
-                        diagnostic_path=args.diagnostics_dir/('camera_'+time.strftime('%Y%m%d_%H%M%S')+'_'+str(time.time_ns())+'.mp4')
-                        diagnostic_writer=cv2.VideoWriter(str(diagnostic_path),cv2.VideoWriter_fourcc(*'mp4v'),30.,(w,h))
-                        if not diagnostic_writer.isOpened():raise RuntimeError('Không tạo được video chẩn đoán.')
-                    # Save actual camera pixels, without dots, text, mirroring or panels.
-                    diagnostic_writer.write(raw);diagnostic_times.append(float(now))
-                    ranking=[] if shown_scores is None else [int(i) for i in np.argsort(-shown_scores) if shown_scores[i]>-.99][:3]
-                    diagnostic_rows.append({'time':float(now),'mode':display_mode,'hands':len(hands),
-                        'capture_fps':capture.measured_fps() if capture else float(fps),
-                        'detector_timing':dict(getattr(detector,'last_timing',{})),
-                        'top':[(recognizer.labels[i],float(shown_scores[i])) for i in ranking],
-                        'confirmed':recognizer.labels[output[0]] if output is not None and output[0] is not None else None,
-                        'word_window':dict(recognizer.word_head.last_diagnostics) if recognizer.word_head else {}})
-                if args.video and not args.opencv_demo:continue
-                shown=cv2.flip(raw,1)
-                focus=int(np.argmax([np.linalg.norm(np.array([[lm.x,lm.y*h/w,lm.z] for lm in hand])-np.array([hand[0].x,hand[0].y*h/w,hand[0].z]),axis=1).max() for hand in hands])) if hands else -1
-                for index,hand in enumerate(hands):
-                    color=(0,255,0) if display_mode not in ('digits','letters') or index==focus else (130,130,130)
-                    for lm in hand:cv2.circle(shown,(int((1-lm.x)*w),int(lm.y*h)),3,color,-1)
-                mode_title={'all':'Tất cả','letters':'Chữ','digits':'Số','words':'Từ sinh hoạt'}[display_mode]
-                lines=[(f'Chế độ: {mode_title} | N: số, C: chữ, W: từ, A: tất cả',(255,255,255))]
-                if segment_recording:
-                    duration=now-segment_buffer[0][3] if segment_buffer else 0.
-                    lines.insert(0,(f'[● DANG THU KY HIEU: {duration:.1f}s | {len(segment_buffer)} frames - BAM R DE DUNG & NHAN DIEN]',(50,50,255)))
-                elif segment_result:
-                    top_name,top_sc,top_pr=segment_result[0]
-                    lines.insert(0,(f'Đoạn chẩn đoán — ứng viên: {top_name.upper()} | điểm model {top_sc:.3f}',(120,220,255)))
-                    if len(segment_result)>1:
-                        sub=' | '.join(f'{k}. {w.upper()} (điểm {s:.3f})' for k,(w,s,p) in enumerate(segment_result[1:3],2))
-                        lines.insert(1,(f'   Du doan khac: {sub}',(180,230,255)))
-                if outdated_model:
-                    lines.append(('MODEL CŨ: chạy lại Colab và thay đủ các file từ ZIP cell 9.',(255,175,80)))
-                if hands:
-                    text=(f'Thấy {len(hands)} tay; dùng tay xanh để nhận chữ/số.' if display_mode in ('letters','digits') and len(hands)>1 else f'Đang theo dõi: {len(hands)} tay')
-                    lines.append((text+(' | vừa bắt lại tay' if detector.recovered else ''),(80,255,120)))
-                    if len(hands)==1 and display_mode=='words':
-                        lines.append(('Nếu ký hiệu dùng 2 tay: hiện chỉ bắt được 1 tay.',(255,215,80)))
-                if ignored_hands:lines.append((f'Đã bỏ qua {ignored_hands} tay quá nhỏ/xa vùng người ký hiệu.',(200,200,200)))
-                if processing_times:
-                    rate=1/max(float(np.mean(processing_times)),1e-6)
-                    camera_rate=capture.measured_fps() if capture else fps
-                    lines.append((f'Camera: {camera_rate:.1f} FPS | đo tay: {rate:.1f} FPS',(200,200,200)))
-                    if rate<10:lines.append(('Xử lý chậm; giảm nhịp ký hiệu để giữ đủ các bước.',(255,215,80)))
-                if not hands:
-                    detected=len(result.hand_landmarks or [])
-                    status=('Đã thấy tay nhưng landmark chưa đủ rõ; đưa trọn tay vào khung.' if detected
-                            else 'Tạm mất tay: có thể bị nhòe/che khuất; đưa trọn hai tay vào khung.')
-                    lines.append((status,(255,215,80)))
-                elif output is None:
-                    lines.append((f'Đã bắt {len(hands)} tay; đang lấy mẫu ký hiệu.',(80,255,120)))
-                else:
-                    confirmed,ranked,gap,reliable,probabilities,ready=output
-                    name=(collision+' — KHÓ PHÂN BIỆT; CHỌN N HOẶC C') if collision else (recognizer.labels[confirmed] if confirmed is not None else 'CHƯA RÕ / ĐANG XÁC NHẬN')
-                    lines.append(('Kết quả: '+name.upper(),(80,255,120) if confirmed is not None else (255,215,80)))
-                    evidence=('đủ bằng chứng xác nhận' if ready else 'chưa đủ bằng chứng xác nhận') if recognizer.word_head and display_mode=='words' else ('có chuỗi chuyển động' if ready else 'tư thế tĩnh')
-                    lines.append((f'Khoảng cách TOP 1–2: {gap:.3f}; '+evidence,(230,230,230)))
-                    valid_ranked=[i for i in ranked if recognizer.active[i] and shown_scores[i]>-.99]
-                    for rank,i in enumerate(valid_ranked[:3],1):
-                        relative=f'điểm tương đối {probabilities[i]*100:.1f}% | ' if args.show_relative_scores else ''
-                        score_title='điểm model' if recognizer.word_head and recognizer.labels[i] in recognizer.word_head.names else 'similarity'
-                        lines.append((f'{rank}. {recognizer.labels[i].upper()}: {relative}{score_title} {shown_scores[i]:.3f}',(120,220,255)))
-                    if not valid_ranked:
-                        diagnostic=recognizer.word_head.last_diagnostics if recognizer.word_head else {}
-                        status='Model đang ưu tiên lớp nền; chưa xác nhận từ.' if diagnostic.get('selected_word')=='__background__' else 'Chưa đủ quan sát để so khớp; chưa xác nhận từ.'
-                        lines.append((status,(255,215,80)))
-                    elif confirmed is None and not collision:
-                        dynamic=recognizer.dynamic[int(valid_ranked[0])]
-                        minimum=float(recognizer.setting('min_dynamic_score',.45) if dynamic else recognizer.setting('min_score',.55))
-                        required_gap=float(recognizer.setting('min_dynamic_margin',.035) if dynamic else recognizer.setting('min_margin',.025))
-                        if recognizer.labels[valid_ranked[0]] in recognizer.config.get('word_labels',[]):
-                            policy=recognizer.config.get('word_policy',{})
-                            if recognizer.word_head:policy={**policy,**recognizer.word_head.policy}
-                            minimum=float(policy.get('min_dynamic_score' if dynamic else 'min_score',minimum))
-                            required_gap=float(policy.get('min_dynamic_margin' if dynamic else 'min_margin',required_gap))
-                        evidence=recognizer.word_head.last_diagnostics if recognizer.word_head and display_mode=='words' else {}
-                        rejects=evidence.get('rejection_reasons',[])
-                        if 'hand_coverage' in rejects:reason=f"Tỷ lệ đo được tay {evidence['measured_hand_coverage']:.0%}; chưa đủ để xác nhận."
-                        elif 'pair_or_motion' in rejects:reason='Chưa đủ bằng chứng hai tay hoặc chuyển động cho ứng viên.'
-                        elif shown_scores[valid_ranked[0]]<minimum:reason=f'Điểm {shown_scores[valid_ranked[0]]:.3f} chưa đạt ngưỡng {minimum:.3f}; chưa xác nhận.'
-                        elif 'margin_with_background' in rejects:reason='Ứng viên còn gần lớp nền/từ khác; chưa xác nhận.'
-                        elif dynamic and not ready:reason='Chưa đủ chuỗi chuyển động để xác nhận.'
-                        elif gap<required_gap:reason='Các từ gần nhau; chưa đủ chênh lệch để chọn.'
-                        else:reason='Đang xác nhận qua nhiều lần dự đoán.'
-                        lines.append((reason,(255,215,80)))
-                    if is_held:lines.append(('Đã xong chuỗi; đổi tư thế/hạ tay để bắt đầu ký hiệu mới.',(80,255,120)))
-                    lines.append(('Điểm model/độ khớp không phải % chính xác đã kiểm định.',(200,200,200)))
-                if last_completed and last_completed['label'] in recognizer.config.get('word_labels',[]):
-                    lines.append(('Từ đã xác nhận gần nhất: '+last_completed['label'].upper(),(80,255,120)))
-                lines.append(('Nhận diện tự động | R: thu đoạn chẩn đoán | SPACE: làm mới | Q: thoát',(255,215,80)))
-                shown=display_text(shown,lines,below=True,refresh_hz=8.)
-                if not window_sized:
-                    scale=min(1.,1100/shown.shape[1],850/shown.shape[0])
-                    cv2.resizeWindow('SignVoice - Stable Hybrid',round(shown.shape[1]*scale),round(shown.shape[0]*scale))
-                    window_sized=True
-                cv2.imshow('SignVoice - Stable Hybrid',shown)
-                if args.opencv_demo:
-                    cv2.imshow('SignVoice - OpenCV processing',opencv_demo_panel(raw,hands,detector.motion))
-                key=cv2.waitKey(1)&0xff
-                if key==ord('q'):break
-                if key in (ord('r'),ord('R')):
-                    if not segment_recording:
-                        segment_recording=True
-                        segment_buffer.clear()
-                        segment_result=None
-                        print('\n[SignVoice] BẮT ĐẦU THU ĐOẠN CỬ CHỈ... Hãy thực hiện ký hiệu rồi bấm R lần nữa!',flush=True)
-                    else:
-                        segment_recording=False
-                        print(f'\n[SignVoice] KẾT THÚC THU ({len(segment_buffer)} frames). Đang nhận diện...',flush=True)
-                        active=[i for i,item in enumerate(segment_buffer) if np.any(item[0])]
-                        if active:segment_buffer=list(segment_buffer)[active[0]:active[-1]+1]
-                        if len(segment_buffer)>=4 and recognizer.word_head is not None:
-                            p_seg=np.array([item[0] for item in segment_buffer],np.float32)
-                            w_seg=np.array([item[1] for item in segment_buffer],np.float32)
-                            c_seg=np.array([item[2] for item in segment_buffer],np.float32)
-                            t_seg=np.array([item[3] for item in segment_buffer],np.float64)
-                            w_scores,w_ready=recognizer.word_head.predict([(p_seg,w_seg,c_seg,t_seg)])
-                            w_probs=relative_probabilities(w_scores,recognizer.config.get('temperature',.08))
-                            w_ranked=np.argsort(-w_scores)
-                            segment_result=[(recognizer.labels[i],float(w_scores[i]),float(w_probs[i])) for i in w_ranked[:3]]
-                            print('=== KẾT QUẢ NHẬN DIỆN ĐOẠN VỪA THU ===',flush=True)
-                            for rk,(name,sc,pr) in enumerate(segment_result,1):
-                                print(f'  {rk}. {name.upper()}: điểm model={sc:.3f} (ứng viên chẩn đoán)',flush=True)
-                        else:
-                            print('Đoạn thu quá ngắn hoặc chưa có bàn tay hợp lệ.',flush=True)
-                if key==ord('i'):
-                    args.opencv_demo=not args.opencv_demo
-                    if args.opencv_demo and detector.motion is None:detector.motion=OpenCVHandMotion()
-                    if not args.opencv_demo:cv2.destroyWindow('SignVoice - OpenCV processing')
-                if key in (ord('n'),ord('c'),ord('w'),ord('a')):
-                    mode={ord('n'):'digits',ord('c'):'letters',ord('w'):'words',ord('a'):'all'}[key]
-                    if recognition:recognition.reset(mode)
-                    else:recognizer.set_mode(mode);session.reset()
-                    if tracker:tracker.reset()
-                    if detector.motion:detector.motion.reset()
-                    detector.last_pair=None;detector.last_observed=None;detector.last_retry=-100000
-                    event_start=len(session.events)
-                if key==32:
-                    if recognition:recognition.reset()
-                    else:session.reset()
-                    if tracker:tracker.reset()
-                    if detector.motion:detector.motion.reset()
-                    detector.last_pair=None;detector.last_observed=None;detector.last_retry=-100000
-                    event_start=len(session.events)
-    finally:
-        if diagnostic_writer is not None:
-            diagnostic_writer.release()
-            diagnostic_path.with_suffix('.json').write_text(json.dumps({'kind':'SignVoiceCameraDiagnostic',
-                'frame_times':diagnostic_times,'rows':diagnostic_rows,'extractor':EXTRACTOR_VERSION,
-                'opencv_assist':detector.motion is not None,'overlays_in_saved_pixels':False,
-                'raw_resolution':[w,h],'timestamp_origin':'camera_capture_monotonic',
-                'word_runtime_version':WORD_RUNTIME_VERSION,
-                'word_policy':recognizer.word_head.policy if recognizer.word_head else {},
-                'word_model_sha256':__import__('hashlib').sha256((args.model_dir/'word_temporal.keras').read_bytes()).hexdigest() if recognizer.word_head else None},ensure_ascii=False),encoding='utf-8')
-            print('Đã lưu camera gốc và timestamp chẩn đoán:',diagnostic_path)
-        if capture:signer_context.close()
-        else:signer_context.close()
-        if recognition:recognition.close()
-        if capture:capture.close()
-        else:cap.release()
-        cv2.destroyAllWindows()
-    if args.video and session.last_output is not None:
-        confirmed,ranked,gap,reliable,probabilities,ready=session.last_output
-        print(json.dumps({'events':session.events,'last_completed':session.events[-1]['label'] if session.events else None,'confirmed':None if confirmed is None else recognizer.labels[confirmed],
-              'top3':[(recognizer.labels[i],float(probabilities[i]),float(session.last_scores[i])) for i in ranked[:3]],
-              'relative_scores_not_accuracy':True},ensure_ascii=False))
-    elif args.video:
-        print(json.dumps({'events':session.events,'error':'No usable hand frames'},ensure_ascii=False))
-
-if __name__=='__main__':
-    try:main()
-    except (ValueError,FileNotFoundError,RuntimeError) as exc:
-        raise SystemExit('SignVoice: '+str(exc))

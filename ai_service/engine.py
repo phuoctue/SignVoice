@@ -1,8 +1,6 @@
 import copy
-import importlib.util
 import hashlib
 import os
-import threading
 import time
 from collections import deque
 from pathlib import Path
@@ -12,7 +10,8 @@ from .opencv_camera import OpenCVCameraAnalysis
 from .realtime_detector import ResilientHandLandmarker
 from .recognition_worker import RecognitionWorker
 from .protocol import browser_hand_result, browser_hand_history
-from .ensemble import load_ensemble, embedded_ensemble
+from .gesturesign_session import WordSessionPool, bundle_info
+from .gesturesign_word import holistic_version
 from .session_trace import SessionTrace
 
 def ranked_candidates(labels,scores,allowed):
@@ -22,9 +21,8 @@ def ranked_candidates(labels,scores,allowed):
 
 
 class Engine:
-    def __init__(self,model_dir):
-        from .gesturesign_session import enabled
-        self.gesturesign=enabled()
+    def __init__(self,model_dir=None):
+        from . import model_runtime
         import tensorflow as tf
         # Small sequence models should not monopolize the CPU cores needed by
         # MediaPipe and OpenCV. Set this before TensorFlow creates its pools.
@@ -34,71 +32,46 @@ class Engine:
         tf.config.threading.set_inter_op_parallelism_threads(1)
         cv2.setNumThreads(1)
         self.adapter_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
-        self.folder=Path(model_dir).resolve()
-        self.manifest_sha256=hashlib.sha256((self.folder/'recognizer_config.json').read_bytes()).hexdigest()
-        self.runtime_sha256=hashlib.sha256(Path(__file__).with_name('model_runtime.py').read_bytes()).hexdigest()
-        spec=importlib.util.spec_from_file_location('signvoice_pinned_runtime',Path(__file__).with_name('model_runtime.py'))
-        self.runtime=importlib.util.module_from_spec(spec);spec.loader.exec_module(self.runtime)
-        self.base,self.legacy=self.runtime.load_bundle(self.folder)
-        if self.legacy or self.base.word_head is None:raise ValueError('A complete Colab word model bundle is required')
-        hashes={name:self.base.config['sha256'][name] for name in ('embedding_model_v2.keras','word_temporal.keras')}
-        self.ensemble=load_ensemble(Path(__file__).resolve().parents[1]/'.runtime/word-ensemble.json',
-            self.manifest_sha256,hashes,self.base.word_head.names)
-        if self.ensemble is None:
-            self.ensemble=embedded_ensemble(self.base.word_head.config,hashes)
-        if self.ensemble is not None:
-            head=self.base.word_head
-            head.policy.update(self.ensemble.policy['decision_policy'])
-            head.config={**head.config,'policy':dict(head.policy),'deployment_engine':'probability_ensemble'}
-            head.probability_fusion=self.ensemble
-        self.model_lock=threading.Lock()
-        cv2.setNumThreads(1)
-        if self.gesturesign:
-            from .gesturesign_session import WordSessionPool
-            self.word_sessions=WordSessionPool()
+        self.runtime=model_runtime
+        self.folder=Path(model_dir or model_runtime.GLYPH_DIR).resolve()
+        self.base=model_runtime.load_bundle(self.folder)
+        self.manifest_sha256=model_runtime.GLYPH_BUNDLE['manifest_sha256']
+        self.runtime_sha256=hashlib.sha256(Path(model_runtime.__file__).read_bytes()).hexdigest()
+        self.word_sessions=WordSessionPool()
+
     def info(self):
-        info=dict(ready=True,word_classes=len(self.base.word_head.names),feature_pipeline=self.base.config.get('feature_pipeline'),
-            runtime_source='colab_export_with_service_adapter',modes=['words','letters','digits','all'],lm_role='punctuation_only',confidence_calibrated=False,
+        descriptor=bundle_info()
+        return dict(ready=True,word_classes=descriptor['word_classes'],word_engine='gesturesign_208',
+            feature_pipeline='hands_pose_lips_v2',runtime_source='gesturesign_208',
+            modes=['words','letters','digits','all'],lm_role='punctuation_only',confidence_calibrated=False,
             stream_protocol=2,segment_control=True,detector='on_device_or_service_cpu',
-            live_glyph_observations=True,
-            live_word_observations=True,
+            live_glyph_observations=True,live_word_observations=False,
             hand_model_sha256=self.base.config['sha256']['hand_landmarker.task'],
-            model_manifest_sha256=self.manifest_sha256,word_model_sha256=self.base.config['sha256']['word_temporal.keras'],
-            runtime_sha256=self.runtime_sha256,word_engine=self.base.word_head.config.get('deployment_engine','tcn'),
-            word_policy=self.base.word_head.policy,
-            ensemble_calibration=None if self.ensemble is None else self.ensemble.policy['calibration'],
-            tf_threads=self.compute_threads,camera_runtime='camera_ensemble_v8',camera_adapter_sha256=self.adapter_sha256,
+            model_manifest_sha256=self.manifest_sha256,runtime_sha256=self.runtime_sha256,
+            word_model_sha256=descriptor['files']['model200.onnx']['sha256'],
+            word_detector='mediapipe_legacy_holistic_'+holistic_version(),word_fps=8,word_window_ms=3000,
+            word_policy=dict(window_ms=3000,sample_fps=8),
+            tf_threads=self.compute_threads,camera_runtime='gesturesign_208',camera_adapter_sha256=self.adapter_sha256,
             regression_trace_enabled=bool(os.getenv('AI_TRACE_DIR')),
             opencv=dict(enabled=True,version=cv2.__version__,features=['pixel_conversion','rotation','resize','lk_hand_recovery','hand_roi_hull','lighting_blur_advice']))
-        if self.gesturesign:
-            from .gesturesign_session import bundle_info
-            from .gesturesign_word import holistic_version
-            descriptor=bundle_info()
-            info.update(word_classes=208,word_engine='gesturesign_208',feature_pipeline='hands_pose_lips_v2',
-                live_word_observations=False,word_model_sha256=descriptor['files']['model200.onnx']['sha256'],
-                word_detector='mediapipe_legacy_holistic_'+holistic_version(),word_fps=8,word_window_ms=3000,
-                legacy_modes=['letters','digits','all'],word_policy=dict(window_ms=3000,sample_fps=8),
-                ensemble_calibration=None)
-        return info
+
     def session(self,mode,vision=False):
-        if self.gesturesign and mode=='words':
+        if mode=='words':
             return self.word_sessions.acquire()
         return VideoSession(self,mode,vision)
+
     def close(self):
-        if self.gesturesign:self.word_sessions.close()
+        self.word_sessions.close()
+
 
 class VideoSession:
-    segment=None
 
     def __init__(self,engine,mode,vision=False):
         import mediapipe as mp
         self.mp=mp;self.engine=engine;r=engine.runtime
         self.recognizer=copy.copy(engine.base)
-        head=engine.base.word_head
-        self.recognizer.word_head=r.TemporalWordHead(list(head.labels),copy.deepcopy(head.config),head.infer,
-            embed=head.embed,centers=head.centers,mean=head.mean,std=head.std,probability_fusion=head.probability_fusion)
         self.recognizer.set_mode(mode)
-        self.session=r.LiveSession(self.recognizer,False)
+        self.session=r.LiveSession(self.recognizer)
         self.mode=mode;self.event_index=0;self.publication=0
         self._init_tracking()
         self.worker=RecognitionWorker(self.session)
@@ -106,7 +79,7 @@ class VideoSession:
         self.allowed=frozenset(name for i,name in enumerate(self.recognizer.labels) if self.recognizer.active[i])
         self.trace=SessionTrace(os.getenv('AI_TRACE_DIR'),dict(mode=mode,
             manifest_sha256=engine.manifest_sha256,runtime_sha256=engine.runtime_sha256,
-            word_policy=dict(self.recognizer.word_head.policy),feature_pipeline=self.recognizer.config.get('feature_pipeline')))
+            feature_pipeline=self.recognizer.config.get('feature_pipeline')))
 
     def _init_tracking(self):
         self.tracker=self.engine.runtime.HandSlotTracker()
@@ -114,41 +87,14 @@ class VideoSession:
         self.opencv=OpenCVCameraAnalysis()
         self.detector=ResilientHandLandmarker(self.engine.folder/'hand_landmarker.task',video=True,opencv_assist=True).__enter__()
         self.detector.realtime_budget=True
-        self.detector.target_hands=2 if self.mode in ('words','all') else 1
-        self.detector.search_regions=self.mode in ('words','all')
+        self.detector.target_hands=2 if self.mode=='all' else 1
+        self.detector.search_regions=self.mode=='all'
         self.last_timestamp=-1.;self.last_sequence=-1
         self.last_event_label=None;self.last_event_key=None;self.last_observed=-1.
         self.last_observation_timestamp=-1.
         self.frame_times=deque(maxlen=24)
         self.last_frame=None;self.last_result=None
         self.context_aspect=None
-
-    def start_segment(self):
-        self.worker.reset()
-        if self.last_frame is not None:
-            # MediaPipe VIDEO keeps its own clock, hand tracks and optical flow.
-            self.detector.close();self.context.close()
-            self._init_tracking()
-        self.segment=deque(maxlen=180)  # six seconds at 30 fps
-
-    def _submit(self,pose,wrist,now,anchor):
-        if self.segment is None:
-            self.worker.submit(pose,wrist,now,anchor)
-        else:
-            self.segment.append((pose.copy(),wrist.copy(),anchor.copy(),now))
-
-    def end_segment(self):
-        samples,self.segment=self.segment,None
-        if not samples:
-            return dict(confirmed=None,candidates=[])
-        # Match the desktop's recorded-window inference. Keep diagnostics
-        # isolated from any legacy prediction finishing on the worker thread.
-        head=copy.copy(self.recognizer.word_head)
-        window=tuple(np.asarray(column) for column in zip(*samples))
-        scores,ready=head.predict([window])
-        candidates=ranked_candidates(self.recognizer.labels,scores,self.allowed)
-        confirmed=candidates[0]['label'] if candidates and ready[np.argmax(scores)] else None
-        return dict(confirmed=confirmed,candidates=candidates)
 
     def process(self,meta,frame):
         r=self.engine.runtime
@@ -198,7 +144,7 @@ class VideoSession:
             keep_both_hands=self.recognizer.config.get('feature_pipeline') in r.TRACKED_PIPELINES)
         opencv=self.opencv.analyze(frame,hands,camera_motion,now)
         if current_observation:
-            self._submit(pose,wrist,now,anchor)
+            self.worker.submit(pose,wrist,now,anchor)
             self.last_observation_timestamp=stamp
             self.last_frame=(pose.copy(),hands,stamp,time.monotonic())
         dp,dh,ds,_=self.last_frame
@@ -246,7 +192,7 @@ class VideoSession:
         found=browser_hand_result(meta,self.recognizer.config['sha256']['hand_landmarker.task'])
         if found is None:raise ValueError('Live observation requires matching measured XYZ')
         anchor=np.zeros(4,np.float32);face_stamp=None
-        if self.mode in ('words','all') and self.context_aspect is not None:
+        if self.mode=='all' and self.context_aspect is not None:
             if abs(meta['width']/meta['height']-self.context_aspect)<.01:
                 anchor,face_stamp=self.context.snapshot(stamp/1000.)
         found=r.foreground_hand_result(found,meta['width'],meta['height'],anchor)
@@ -255,7 +201,7 @@ class VideoSession:
             keep_both_hands=self.recognizer.config.get('feature_pipeline') in r.TRACKED_PIPELINES)
         # This is a bounded cache of an actual face measurement, exactly as the
         # desktop's asynchronous context worker; never synthesize a new face.
-        self._submit(pose,wrist,stamp/1000.,anchor)
+        self.worker.submit(pose,wrist,stamp/1000.,anchor)
         self.last_observation_timestamp=stamp
         self.last_frame=(pose.copy(),hands,stamp,time.monotonic())
         base=self.last_result or dict(type='result',sequence=-1,mode=self.mode,opencv={},
@@ -277,17 +223,7 @@ class VideoSession:
         prediction_stamp=inference.get('prediction_timestamp_ms')
         prediction_age=None if prediction_stamp is None else max(0.,stamp-prediction_stamp)
         confirmed=None
-        fresh_word_completion=False
-        if (getattr(self.recognizer,'mode',None)=='words' and isinstance(completed,dict)
-                and prediction_stamp is not None and output is not None and output[0] is not None):
-            event_time=completed.get('time')
-            fresh_word_completion=(isinstance(event_time,(int,float)) and np.isfinite(event_time)
-                and completed.get('label')==self.recognizer.labels[int(output[0])]
-                and abs(event_time*1000-prediction_stamp)<=2.
-                and -.001<=now-event_time<=.25)
-        # A newly completed word can arrive just after hands leave the image.
-        # Deliver that real event once; never extend a held or old word result.
-        if output is not None and output[0] is not None and output[3] and (np.any(pose) or fresh_word_completion):
+        if output is not None and output[0] is not None and output[3] and np.any(pose):
             label=self.recognizer.labels[int(output[0])]
             observed_stamp=inference.get('observation_timestamp_ms')
             current_hold=held and observed_stamp is not None and observed_stamp>=stamp-1.
@@ -296,7 +232,7 @@ class VideoSession:
         # worker's earlier tentative events are not blindly appended to text.
         events=[]
         if hands:self.last_observed=now
-        elif now-self.last_observed>.65 and not fresh_word_completion:
+        elif now-self.last_observed>.65:
             self.last_event_label=None
         status='tracking';score=None
         if confirmed is not None and scores is not None:score=float(scores[self.recognizer.labels.index(confirmed)])
@@ -312,17 +248,8 @@ class VideoSession:
                 self.last_event_key=event_key
                 events=[dict(id=self.event_index,label=confirmed,timestamp_ms=stamp,verification='colab')]
         candidates=[]
-        # A tentative word can be offered for explicit selection without becoming
-        # a confirmed event. Never revive stale scores or a rejected background.
-        word=inference.get('word',{})
-        tentative=(getattr(self.recognizer,'mode',None)=='words' and hands
-            and prediction_age is not None and prediction_age<=250 and word.get('inference_ran')
-            and word.get('measured_hand_frames',0)>=6
-            and set(word.get('rejection_reasons',[])) <= {'score','margin_with_background'})
-        if scores is not None and (confirmed is not None or tentative):
+        if scores is not None and confirmed is not None:
             candidates=ranked_candidates(self.recognizer.labels,scores,self.allowed)
-            if confirmed is None and candidates and candidates[0]['label']!=word.get('selected_word'):
-                candidates=[]
         return dict(confirmed=confirmed,events=events,status=status,score=score,candidates=candidates,
             inference=inference,prediction_age_ms=prediction_age)
 

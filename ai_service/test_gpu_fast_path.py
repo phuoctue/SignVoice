@@ -18,7 +18,7 @@ class GpuFastPathTests(unittest.TestCase):
         v.detector=Mock();v.detector.last_timing={};v.opencv=Mock();v.opencv.analyze.return_value={}
         v.worker=Mock();v.worker.poll_with_details.return_value=((None,None,None,None,None),{})
         v.last_timestamp=-1;v.last_sequence=-1;v.frame_times=deque(maxlen=24);v.tracker=None
-        v.mode='words';v.allowed=frozenset();v.last_event_label=None;v.last_event_key=None;v.last_observed=-1;v.event_index=0
+        v.mode='letters';v.allowed=frozenset();v.last_event_label=None;v.last_event_key=None;v.last_observed=-1;v.event_index=0
         v.last_observation_timestamp=-1.
         v.last_frame=None;v.last_result=None;v.publication=0
         v.trace=SessionTrace(None,{})

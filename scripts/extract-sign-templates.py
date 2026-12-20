@@ -35,7 +35,7 @@ FRAMES, DIMENSIONS, SCALE = 32, 134, 1000
 BASE = Path(r'E:\WorkSpace\SignVoice')
 MEDIA = BASE / 'SignVoice/.runtime/sign-library-media'
 OUTPUT = BASE / 'SignVoice/.runtime/sign-templates'
-HAND = BASE / 'SignVoice/ai_service/models/runtime_181_camera640/hand_landmarker.task'
+HAND = Path(__file__).resolve().parents[1] / 'android/app/hand-model/assets/hand_landmarker.task'
 POSE = BASE / 'camera-proto/pose_landmarker_lite.task'
 MODEL_HASHES = ('fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1',
                 '59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a')

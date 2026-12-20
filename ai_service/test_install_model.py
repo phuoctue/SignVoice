@@ -7,53 +7,38 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from . import model_selection
 from .install_model import download, install_archive
-from . import test_model_selection as fixtures
 
 
 class ModelInstallerTests(unittest.TestCase):
     def setUp(self):
-        self.fixture = fixtures.ModelSelectionTests()
-        self.fixture.setUp()
-        self.addCleanup(self.fixture.doCleanups)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.project = Path(self.temp.name) / 'another-machine'
         self.archive = Path(self.temp.name) / 'runtime.zip'
-        self.descriptor = dict(directory='runtime_test', word_classes=2,
-                               feature_pipeline='stable_two_hand_v5')
+        self.descriptor = dict(directory='runtime_test', excluded=['unused.keras'])
         self.bundle()
 
     def bundle(self, extra=None):
-        files = list(self.fixture.folder.iterdir())
+        files = [Path(self.temp.name) / name for name in ('hand_landmarker.task','recognizer_config.json')]
+        for path in files:
+            path.write_bytes(b'fixture')
         self.descriptor['files'] = {p.name: dict(bytes=p.stat().st_size,
             sha256=hashlib.sha256(p.read_bytes()).hexdigest()) for p in files}
         self.descriptor['manifest_sha256'] = self.descriptor['files']['recognizer_config.json']['sha256']
         with zipfile.ZipFile(self.archive, 'w') as z:
             for path in files:
                 z.write(path, path.name)
+            z.writestr('unused.keras', b'excluded')
             if extra:
                 z.writestr(extra, b'not a model')
         self.descriptor.update(bytes=self.archive.stat().st_size,
                                sha256=hashlib.sha256(self.archive.read_bytes()).hexdigest())
 
-    def test_relocated_clone_loads_packaged_bundle_and_existing_pin_wins(self):
+    def test_only_glyph_assets_installed_and_reinstall_is_safe(self):
         info = install_archive(self.archive, self.descriptor, self.project)
-        self.assertEqual(info['word_classes'], 2)
-        descriptor = self.project / 'ai_service/model_bundle.json'
-        descriptor.write_text(json.dumps(self.descriptor), encoding='utf8')
-        selection = self.project / '.runtime/ai-model-selection.json'
-        with patch.object(model_selection, 'PROJECT', self.project), patch.object(model_selection, 'SELECTION', selection):
-            self.assertEqual(model_selection.resolve_selection(), info)
-            selection.parent.mkdir()
-            relative = dict(info, model_dir='ai_service/models/runtime_test')
-            selection.write_text(json.dumps(relative), encoding='utf8')
-            self.assertEqual(model_selection.resolve_selection(), info)
-            relative['manifest_sha256'] = 'bad'
-            selection.write_text(json.dumps(relative), encoding='utf8')
-            with self.assertRaisesRegex(ValueError, 'manifest changed'):
-                model_selection.resolve_selection()
+        folder = Path(info['model_dir'])
+        self.assertEqual({p.name for p in folder.iterdir()},set(self.descriptor['files']))
         self.assertEqual(install_archive(self.archive, self.descriptor, self.project), info)
 
     def test_corrupt_download_rejected_before_install(self):
@@ -70,7 +55,7 @@ class ModelInstallerTests(unittest.TestCase):
 
     def test_modified_existing_model_is_never_overwritten(self):
         info = install_archive(self.archive, self.descriptor, self.project)
-        path = Path(info['model_dir']) / 'word_temporal.keras'
+        path = Path(info['model_dir']) / 'hand_landmarker.task'
         path.write_bytes(b'modified by owner')
         with self.assertRaisesRegex(ValueError, 'differs'):
             install_archive(self.archive, self.descriptor, self.project)

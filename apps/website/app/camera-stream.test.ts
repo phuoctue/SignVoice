@@ -241,8 +241,8 @@ test("only fresh, untagged selection frames can update the pose after segment_en
   const { segment_id } = s.frames[0];
   socket.message({ type: "frame_received", sequence: 0, segment_id });
   s.end();
-  const candidates = [{ label: "tôi", score: .8 }];
-  socket.message({ type: "segment_result", segment_id, confirmed: "tôi", candidates });
+  const candidates = [{ label: "con mèo", score: .8 }];
+  socket.message({ type: "segment_result", segment_id, confirmed: "con mèo", candidates });
   await s.tick();
   assert.equal(s.frames[1].segment_id, undefined);
   socket.message({ type: "result", ...s.frames[0], hands: 1 });
@@ -250,7 +250,7 @@ test("only fresh, untagged selection frames can update the pose after segment_en
   assert.deepEqual(s.results, []);
   socket.message({ type: "result", ...s.frames[1], hands: 1 });
   assert.equal(s.results.length, 1);
-  assert.deepEqual(s.completed, [{ label: "tôi", candidates, notSure: false }]);
+  assert.deepEqual(s.completed, [{ label: "con mèo", candidates, notSure: false }]);
 });
 
 test("empty segments finish immediately and a missing final result never promotes interim scores", async t => {

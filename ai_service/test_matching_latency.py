@@ -1,10 +1,22 @@
 """Exact matching optimizations must keep scores, including absent/negative classes."""
 import unittest
+from .model_runtime import GLYPH_DIR, load_bundle
 import numpy as np
 from .model_runtime import class_max, dtw_distances, HybridRecognizer
 
 
 class MatchingTests(unittest.TestCase):
+    @unittest.skipUnless(GLYPH_DIR.exists(), 'Requires installed glyph assets')
+    def test_installed_glyphs_exclude_word_prototypes_and_templates(self):
+        recognizer=load_bundle(GLYPH_DIR)
+        self.assertEqual(len(recognizer.labels),38)
+        self.assertTrue(all(len(name)==1 for name in recognizer.labels))
+        self.assertEqual(len(recognizer.centers),len(recognizer.labels))
+        for key in ('static_y','temporal_y'):
+            self.assertLess(max(recognizer.arrays[key]),len(recognizer.labels))
+        rule=recognizer.config['finger_context_refiner']
+        self.assertEqual(len(rule['endpoint_features']),len(recognizer.arrays['temporal']))
+
     def test_moving_letter_endpoint_does_not_run_unusable_dtw(self):
         from unittest.mock import patch
         from . import model_runtime as r

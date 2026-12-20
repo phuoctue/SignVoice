@@ -13,7 +13,7 @@ void main() {
     AppScope(
       state: AppState(),
       child: MaterialApp(
-        title: 'SignVoice TCN180 camera test',
+        title: 'SignVoice GestureSign camera test',
         debugShowCheckedModeBanner: false,
         locale: const Locale('vi'),
         supportedLocales: const [Locale('vi'), Locale('en')],

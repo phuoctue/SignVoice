@@ -1,11 +1,10 @@
 {
   "version": 1,
-  "directory": "runtime_181_camera640",
+  "directory": "glyphs_camera640",
   "url": "https://github.com/phuoctue/SignVoice/releases/download/models-181-camera640-v1/SignVoice_Runtime_181_camera640.zip",
   "sha256": "6858cae5dcc6e4a531837305380016dbfa1fbe3f75abb8bee473858af798cc8b",
   "bytes": 71118814,
   "manifest_sha256": "af23aa8892a736db57dedf4ac0e688cdc22da1fbe160dfbcd937e05da2f8609b",
-  "word_classes": 181,
   "feature_pipeline": "stable_two_hand_v6_camera640",
   "files": {
     "embedding_model_v2.keras": {
@@ -39,14 +38,10 @@
     "train_std.npy": {
       "bytes": 632,
       "sha256": "1208df67cf13abbb59188d59ddc2a0746c855d296c975f469f3da2b9178182f0"
-    },
-    "word_temporal.keras": {
-      "bytes": 2367130,
-      "sha256": "09b1bb7a6459e4cf1d6df2dc48860df1a57b41ec87927ac439af46d033a2343b"
-    },
-    "word_temporal_config.json": {
-      "bytes": 321014,
-      "sha256": "70058516add71afc99c580eadaf700fb6b9455547ffe093f689965d23f88bf10"
     }
-  }
+  },
+  "excluded": [
+    "word_temporal.keras",
+    "word_temporal_config.json"
+  ]
 }

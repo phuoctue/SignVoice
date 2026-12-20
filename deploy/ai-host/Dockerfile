@@ -13,6 +13,7 @@ COPY ai_service/gesturesign_runtime/requirements*.txt ai_service/gesturesign_run
 COPY deploy/ai-host/install-dependencies.py /tmp/install-dependencies.py
 RUN python /tmp/install-dependencies.py && rm /tmp/install-dependencies.py
 COPY ai_service ai_service
+# Extract only letter/digit and tracking assets from the shared archive.
 RUN python -m ai_service.install_model \
     && /opt/word/bin/python -c "from ai_service.gesturesign_word import WordRecognizer; WordRecognizer('ai_service/models/gesturesign_208')" \
     && rm -rf ai_service/.cache \

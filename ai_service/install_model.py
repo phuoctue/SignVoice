@@ -1,4 +1,4 @@
-"""Download and verify the pinned public runtime bundle, without changing an existing selection."""
+"""Install only the pinned letter, digit and tracking assets from the shared release."""
 import argparse
 import hashlib
 import json
@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 import zipfile
 
-from .model_selection import PROJECT, SELECTION, inspect_bundle
+PROJECT = Path(__file__).resolve().parents[1]
 
 DESCRIPTOR = PROJECT / 'ai_service' / 'model_bundle.json'
 
@@ -91,11 +91,7 @@ def install_archive(archive, descriptor, project=PROJECT):
             path = folder / name
             if path.is_symlink() or path.stat().st_size != identity['bytes'] or sha256(path) != identity['sha256']:
                 raise ValueError('Installed runtime file differs: ' + name)
-        result = inspect_bundle(folder, descriptor['manifest_sha256'])
-        if (result['word_classes'] != descriptor['word_classes'] or
-                result['feature_pipeline'] != descriptor['feature_pipeline']):
-            raise ValueError('Installed model vocabulary/feature contract differs.')
-        return result
+        return dict(model_dir=str(folder), manifest_sha256=descriptor['manifest_sha256'])
 
     if target.exists():
         return verify_folder(target)  # Never overwrite an unrelated or modified model.
@@ -103,9 +99,12 @@ def install_archive(archive, descriptor, project=PROJECT):
     try:
         with zipfile.ZipFile(archive) as bundle:
             entries = bundle.infolist()
-            if len(entries) != len(expected) or {entry.filename for entry in entries} != set(expected):
+            members = set(expected) | set(descriptor.get('excluded', []))
+            if len(entries) != len(members) or {entry.filename for entry in entries} != members:
                 raise ValueError('Runtime ZIP contains missing, duplicate or unexpected files.')
             for entry in entries:
+                if entry.filename not in expected:
+                    continue
                 identity = expected[entry.filename]
                 kind = (entry.external_attr >> 16) & 0o170000
                 if entry.file_size != identity['bytes'] or kind == 0o120000 or entry.flag_bits & 1:
@@ -123,20 +122,10 @@ def install_archive(archive, descriptor, project=PROJECT):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--archive', type=Path, help='Use the release ZIP already downloaded on this machine.')
-    parser.add_argument('--activate', action='store_true', help='Explicitly replace the current local model selection.')
     args = parser.parse_args()
     descriptor = json.loads(DESCRIPTOR.read_text(encoding='utf-8'))
     archive = args.archive or download(descriptor, PROJECT / 'ai_service' / '.cache')
     result = install_archive(archive, descriptor)
-    if args.activate or not SELECTION.exists():
-        selection = dict(result, model_dir=Path(result['model_dir']).relative_to(PROJECT).as_posix())
-        SELECTION.parent.mkdir(parents=True, exist_ok=True)
-        temporary = SELECTION.with_suffix('.tmp')
-        temporary.write_text(json.dumps(selection, indent=2), encoding='utf-8')
-        os.replace(temporary, SELECTION)
-        print('Selected the verified shared model.')
-    else:
-        print('Installed model; preserved the existing local selection.')
     print(json.dumps(result, indent=2))
 
 

@@ -5624,7 +5624,7 @@
   "restModeWords": "Từ/cụm từ",
   "restModeLetters": "Chữ cái",
   "restModeDigits": "Chữ số",
-  "restModeAll": "Tất cả",
+  "restModeAll": "Chữ và số",
   "restResultsAndSentence": "Kết quả & Tạo câu",
   "restRecognizedSign": "Ký hiệu vừa nhận diện",
   "restWaitingResult": "Chờ kết quả",

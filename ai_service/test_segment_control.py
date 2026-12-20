@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 from fastapi.testclient import TestClient
 
-from . import test_gpu_fast_path, test_service
+from . import test_service
 from .gesturesign_session import WordSession
 from .gesturesign_stream import WordStream
 from .protocol import CaptureSegments
@@ -30,26 +30,6 @@ class SegmentTests(unittest.TestCase):
         self.assertTrue(state.accept(dict(type='segment_end', segment_id=2)))
         self.assertFalse(state.accept(dict(segment_id=2)))
         self.assertTrue(state.accept(dict(type='hand_observation')))
-
-    def test_ensemble_scores_only_current_measured_window_and_respects_rejection(self):
-        session = test_gpu_fast_path.GpuFastPathTests().session()
-        session.recognizer.labels = ['a', 'b', 'c', 'd']
-        session.allowed = set(session.recognizer.labels)
-        predict = Mock(return_value=(np.array([.1, .5, .3, .1]), np.zeros(4, bool)))
-        session.recognizer.word_head = SimpleNamespace(predict=predict)
-        session.start_segment()
-        session._submit(np.ones(126), np.zeros(8), 0, np.zeros(4))
-        session.start_segment()
-        for j in range(8):
-            session._submit(np.ones(126), np.zeros(8), j / 8, np.zeros(4))
-        result = session.end_segment()
-        self.assertIsNone(result['confirmed'])
-        self.assertEqual([r['label'] for r in result['candidates']], ['b', 'c', 'a'])
-        np.testing.assert_array_equal(predict.call_args.args[0][0][3], np.arange(8) / 8)
-        session.worker.submit.assert_not_called()
-        session.start_segment()
-        self.assertEqual(session.end_segment(), dict(confirmed=None, candidates=[]))
-        predict.assert_called_once()
 
     @patch('ai_service.gesturesign_stream.HolisticDetector')
     @patch('ai_service.gesturesign_stream.WordRecognizer')
@@ -136,8 +116,7 @@ class SegmentTests(unittest.TestCase):
             return test_service.packet(dict(width=32, height=24, format='jpeg', segment_id=number), jpeg)
         observation = dict(schema='mediapipe_hand_3d_v1', sdk='0.10.32', model_sha256='hash',
                            width=32, height=24, timestamp_ms=125, landmarks=[], handedness=[])
-        with patch('ai_service.engine.Engine', return_value=engine), patch(
-                'ai_service.model_selection.resolve_selection', return_value={'model_dir':'unused'}):
+        with patch('ai_service.engine.Engine', return_value=engine):
             with TestClient(app) as client, client.websocket_connect('/v1/stream') as socket:
                 socket.send_json(dict(mode='words'))
                 self.assertTrue(socket.receive_json()['segment_control'])

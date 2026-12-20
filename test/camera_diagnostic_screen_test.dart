@@ -10,7 +10,7 @@ import 'package:sign_voice/features/recognition/live_camera_screen.dart';
 import 'package:sign_voice/services/sign_ai/camera_types.dart';
 
 import 'media_permissions_test.dart' show FakeCamera;
-import 'tcn180_camera_main.dart' as camera_harness;
+import 'camera_main.dart' as camera_harness;
 import 'toast_fixtures.dart';
 
 class _Channel implements WebSocketChannel {
@@ -41,7 +41,7 @@ class _Sink implements WebSocketSink {
           jsonEncode({
             'type': 'ready',
             'stream_protocol': 2,
-            'word_classes': 180,
+            'word_classes': 208,
             'live_word_observations': true,
             'worker_identity': {'word_model_sha256': 'test-checkpoint'},
           }),
@@ -288,7 +288,7 @@ void main() {
         'timestamp_ms': 3100,
         'worker_diagnostic': {
           'records': [
-            {'now': 1.0, 'decision_top': 'rau'},
+            {'now': 1.0, 'decision_top': 'phở'},
           ],
         },
         'events': [],

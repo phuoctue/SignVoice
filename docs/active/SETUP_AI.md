@@ -23,25 +23,25 @@ Nếu `python` mặc định không phải 3.11, truyền đường dẫn của 
 .\scripts\setup-ai-service.ps1 -Python 'C:\duong-dan-python311\python.exe'
 ```
 
-Script tạo môi trường Python riêng và tải [model release 181 từ](https://github.com/phuoctue/SignVoice/releases/tag/models-181-camera640-v1). ZIP, từng file và manifest đều được kiểm tra checksum trước khi cài. Tải gián đoạn: chạy lại lệnh setup để tiếp tục. Có ZIP từ đúng release thì dùng `-ModelArchive 'D:\Downloads\SignVoice_Runtime_181_camera640.zip'`. Không trộn file từ các lần train khác nhau.
+Script tạo hai môi trường Python 3.11. GestureSign 208 và nhãn có sẵn trong Git. ASL chạy trong trình duyệt qua Next.js. Từ thư mục gốc, chạy `npm run build --workspace @signvoice/website` để chuẩn bị tài nguyên ASL và build web.
 
-Model nằm trong `ai_service/models/runtime_181_camera640`. Lựa chọn cục bộ nằm trong `.runtime/ai-model-selection.json` và dùng đường dẫn tương đối. Nếu máy đã có lựa chọn riêng, setup giữ nguyên; chỉ chạy `python -m ai_service.install_model --activate` bằng Python trong `.venv` khi muốn chủ động thay lựa chọn. Khởi động lại service sau khi chủ động đổi model; setup không thay tiến trình đang chạy.
+Chế độ chữ và số cần tám tệp dùng chung từ kho lưu trữ đã ghim trong `ai_service/model_bundle.json`. Setup kiểm tra SHA256 của ZIP và từng tệp, chỉ giải nén tài nguyên chữ, số và theo dõi vào `ai_service/models/glyphs_camera640`. Hai tệp nhận dạng từ cũ không được cài. Nếu tải gián đoạn, chạy lại setup. Có sẵn ZIP đúng checksum thì truyền `-ModelArchive <đường-dẫn-ZIP>`. Khi nâng cấp, chạy setup một lần để tạo thư mục mới. Các bản cài cũ và cấu hình cá nhân được giữ nguyên trên đĩa.
 
 ### Word mode 208 từ và môi trường tách biệt
 
-Setup đồng thời gọi `scripts/setup-gesturesign.ps1`: tạo `ai_service/.venv-gesturesign`, cài MediaPipe legacy Holistic **0.10.21**, NumPy **1.26.4**, OpenCV contrib **4.11.0.86**, ONNX Runtime CPU **1.24.4** theo requirements/lock riêng trong `ai_service/gesturesign_runtime/`. Không cài các pin này vào `.venv` chính: protobuf <5 của Holistic xung đột protobuf >=6.31.1 của TensorFlow 2.21. Engine Tasks 0.10.32 và bộ model 181 cũ vẫn cần cho chữ, số, `all` và fallback.
+Setup đồng thời gọi `scripts/setup-gesturesign.ps1`: tạo `ai_service/.venv-gesturesign`, cài MediaPipe legacy Holistic **0.10.21**, NumPy **1.26.4**, OpenCV contrib **4.11.0.86**, ONNX Runtime CPU **1.24.4** theo requirements/lock riêng trong `ai_service/gesturesign_runtime/`. Không cài các pin này vào `.venv` chính: protobuf <5 của Holistic xung đột protobuf >=6.31.1 của TensorFlow 2.21. MediaPipe Tasks 0.10.32 phục vụ `letters`, `digits` và `all` (chữ và số).
 
 Hai file word model đã đóng gói ở `ai_service/models/gesturesign_208/`; setup kiểm SHA256/bytes trong `ai_service/gesturesign_bundle.json`. Không cần dữ liệu quay riêng, toolkit, Colab hoặc train trên máy. Có thể chỉ dựng word venv bằng `.\scripts\setup-gesturesign.ps1 -Python <python311.exe>`.
 
-Mặc định `AI_WORD_GESTURESIGN=1` nhận dạng **208 từ**. Muốn quay về word engine cũ, đặt `$env:AI_WORD_GESTURESIGN='0'` trước khi khởi động tiến trình do bạn quản lý. Đặt lại `1` để dùng model mới. Không đổi tiến trình của người khác; cờ không thay engine đã nằm trong RAM. `AI_GESTURESIGN_PYTHON` cho phép chọn Python word venv khác; `AI_GESTURESIGN_MODEL_DIR` cho phép chọn bản sao model khác đã kiểm checksum. Đổi model/labels cần cập nhật descriptor và chạy lại gate A–E, giữ 208 nhãn cùng thứ tự từ điển; xem [hợp đồng và giới hạn](CAMERA_AI_SERVICE.md#gesturesign-208-gsign-16122026).
+Chế độ `words` chỉ dùng GestureSign 208. Launcher tìm Python theo thứ tự `AI_GESTURESIGN_PYTHON`, `ai_service/.venv-gesturesign`, rồi `%LOCALAPPDATA%\signvoice\venv-gesturesign`. Biến môi trường nếu đặt phải trỏ tới tệp Python hợp lệ. `AI_GESTURESIGN_MODEL_DIR` cho phép chọn bản sao model khác đã kiểm checksum. Đổi model/labels cần cập nhật descriptor và chạy lại gate A–E, giữ 208 nhãn cùng thứ tự từ điển; xem [hợp đồng và giới hạn](CAMERA_AI_SERVICE.md#gesturesign-208-gsign-16122026).
 
-Giới hạn: 8 fps, cửa sổ 3 giây, tối đa 25 landmark frames; hạ tay sau ký hiệu để bắt đầu lượt kế tiếp. Worker được làm nóng trước khi health sẵn sàng, tái dùng nhưng reset Holistic/buffer/event trước mỗi client; khởi động lạnh có thể chậm khi máy đang tải cao. Mặc định tối đa một phiên (`AI_MAX_SESSIONS=1`, cho phép 1–2). Model chỉ trả 208 từ đã học, score chưa hiệu chuẩn; chữ/số đi qua engine cũ. Render TEST Free vẫn không chạy AI; không bật trả phí hay sửa Docker trong thay đổi này.
+Giới hạn: 8 fps, cửa sổ 3 giây, tối đa 25 landmark frames; hạ tay sau ký hiệu để bắt đầu lượt kế tiếp. Worker được làm nóng trước khi health sẵn sàng, tái dùng nhưng reset Holistic/buffer/event trước mỗi client; khởi động lạnh có thể chậm khi máy đang tải cao. Mặc định tối đa một phiên (`AI_MAX_SESSIONS=1`, cho phép 1–2). Model chỉ trả 208 từ đã học, score chưa hiệu chuẩn; chữ/số dùng bộ nhận dạng riêng. Render TEST Free vẫn không chạy AI.
 
 GestureSign: MIT, **Copyright (c) 2026 Shashank Yadav**, [nguồn upstream](https://github.com/shashank11yadav/GestureSign), commit `26e8fa4aabb238e4ae54483ed49a0b37b1388d34`; bản feature/resample nguyên gốc và LICENSE ở `ai_service/vendor/gesturesign/`.
 
 ### Đo lại gate D trên máy rảnh
 
-Chạy một AI service kiểm thử riêng ở `127.0.0.1:8011`, với flag 1 và hai venv đã setup. Chuẩn bị toolkit gốc của chủ dự án (gồm `tools/profile_http.py`, `tools/bench_live_results.json`, `source_runtime` và model/public samples). Từ root project, khi máy rảnh chạy một lệnh, thay đường dẫn toolkit theo máy:
+Chạy một AI service kiểm thử riêng ở `127.0.0.1:8011`, với hai venv đã setup. Chuẩn bị toolkit gốc của chủ dự án (gồm `tools/profile_http.py`, `tools/bench_live_results.json`, `source_runtime` và model/public samples). Từ root project, khi máy rảnh chạy một lệnh, thay đường dẫn toolkit theo máy:
 
 ```powershell
 .\ai_service\.venv\Scripts\python.exe -m ai_service.verify_gesturesign_latency --toolkit 'E:\WorkSpace\SignVoice\vsl200_toolkit' --word-python '.\ai_service\.venv-gesturesign\Scripts\python.exe' --service-url http://127.0.0.1:8011 --reference-port 5341 --pairs 5 --output "$env:TEMP\signvoice-gsign\quiet-latency.json"
@@ -64,7 +64,7 @@ Invoke-RestMethod http://localhost:8001/health
 .\ai_service\.venv\Scripts\python.exe -m ai_service.verify_install
 ```
 
-Kết quả mặc định: `ready=true`, `word_classes=208`, `word_engine=gesturesign_208`. Khi `AI_WORD_GESTURESIGN=0`: `word_classes=181`, `word_engine=probability_ensemble`. Manifest legacy vẫn là `af23aa8892a736db57dedf4ac0e688cdc22da1fbe160dfbcd937e05da2f8609b`; word ONNX mới có SHA256 `16e16c78c156455e3e8b15a06993d12534dc38746ac8937e45a4fdab626792dc`. `verify_install` gửi ảnh đen qua WebSocket của cả bốn chế độ để kiểm tra đường truyền/bộ dò; không mở webcam, không cần video riêng và không đo accuracy. Không cần LM Studio, GPU hoặc Google Drive. Service có thể warm up TensorFlow/Holistic vài giây.
+Kết quả cần có `ready=true`, `word_classes=208`, `word_engine=gesturesign_208` và `segment_control=true`. Model word ONNX mới có SHA256 `16e16c78c156455e3e8b15a06993d12534dc38746ac8937e45a4fdab626792dc`. `verify_install` gửi ảnh đen qua WebSocket của cả bốn chế độ để kiểm tra đường truyền/bộ dò; không mở webcam, không cần video riêng và không đo accuracy. Không cần LM Studio, GPU hoặc Google Drive. Service có thể warm up TensorFlow/Holistic vài giây.
 
 ## 3. Backend cho đăng nhập và dùng thử
 

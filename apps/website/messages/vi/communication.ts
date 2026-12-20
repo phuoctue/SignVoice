@@ -93,7 +93,7 @@ export default {
   wordsPhrases: "Từ/cụm từ",
   letters: "Chữ cái",
   digits: "Chữ số",
-  all: "Tất cả",
+  all: "Chữ và số",
   addedLowerYourHandsOrMoveOnToThe: "Đã thêm. Hạ tay hoặc đổi sang ký hiệu kế tiếp.",
   placeOneOrBothHandsInTheFrame: "Đưa một hoặc hai tay vào khung hình",
   waitingForCameraPermission: "Đang chờ quyền camera…",

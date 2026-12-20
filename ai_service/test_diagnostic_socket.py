@@ -18,15 +18,14 @@ class DiagnosticSocketTests(unittest.TestCase):
                 recognition_update=lambda: None)
             engine = SimpleNamespace(info=lambda: {'ready': True}, session=lambda *a: session)
             with patch('ai_service.engine.Engine', return_value=engine), patch(
-                    'ai_service.model_selection.resolve_selection', return_value={'model_dir': 'unused'}), patch(
-                    'ai_service.diagnostic_replay.identity', return_value={'mode': 'words'}), patch(
+                    'ai_service.diagnostic_replay.identity', return_value={'mode': 'letters'}), patch(
                     'ai_service.server.read_header', return_value=({'timestamp_ms': 1000, 'sequence': 0}, None)), patch(
                     'ai_service.server.decode_frame', return_value=({}, None)):
                 with TestClient(app) as client:
                     with client.websocket_connect('/v1/stream') as socket:
-                        socket.send_json(dict(mode='words', diagnostic=enabled))
+                        socket.send_json(dict(mode='letters', diagnostic=enabled))
                         ready = socket.receive_json()
-                        self.assertEqual(ready['worker_identity'], {'mode': 'words'} if enabled else None)
+                        self.assertEqual(ready['worker_identity'], {'mode': 'letters'} if enabled else None)
                         socket.send_bytes(b'frame')
                         result = socket.receive_json()
                         if result['type'] != 'result': result = socket.receive_json()

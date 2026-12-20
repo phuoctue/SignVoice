@@ -7,7 +7,7 @@ from .diagnostic_replay import WorkerJournal, replay
 
 class FakeSession:
     def __init__(self):
-        self.recognizer = SimpleNamespace(set_mode=lambda mode: None, word_head=None)
+        self.recognizer = SimpleNamespace(set_mode=lambda mode: None)
         self.decision = SimpleNamespace(smoothed=None)
         self.events = []
         self.reset()
@@ -32,7 +32,7 @@ class ReplayTests(unittest.TestCase):
         batch = [(np.ones(126), np.zeros(8), float(i), np.zeros(4)) for i in (1, 2)]
         for i, (p, w, now, c) in enumerate(batch):
             session.update(p, w, now, allow_prediction=i == 1, context=c)
-        journal.add(session, batch, 1, 'words', 2., 0)
+        journal.add(session, batch, 1, 'letters', 2., 0)
         return journal
 
     def test_round_trip_preserves_batch_mask_and_events(self):
@@ -60,16 +60,6 @@ class ReplayTests(unittest.TestCase):
     def test_bound_does_not_slide_or_retain_later_samples(self):
         journal = self.fixture()
         journal.limit = 1
-        journal.add(FakeSession(), [], 1, 'words', 0., 0)
+        journal.add(FakeSession(), [], 1, 'letters', 0., 0)
         self.assertTrue(journal.truncated)
         self.assertEqual(len(journal.records), 1)
-
-    def test_word_tail_scheduler_is_recorded_and_replayed_exactly(self):
-        session=FakeSession();journal=WorkerJournal()
-        batch=[(np.full(126,p),np.zeros(8),t,np.zeros(4)) for t,p in [(1.,1),(1.1,1),(1.2,0)]]
-        for i,(p,w,t,c) in enumerate(batch):session.update(p,w,t,allow_prediction=i==1,context=c)
-        journal.add(session,batch,1,'words',0.,0.,prediction_at=1)
-        self.assertEqual([r['allow_prediction'] for r in journal.records[0]['inputs']],[False,True,False])
-        self.assertTrue(replay(FakeSession(),journal.records)['passed'])
-        journal.records[0]['inputs'][0]['allow_prediction']=True
-        with self.assertRaisesRegex(ValueError,'mask'):replay(FakeSession(),journal.records)

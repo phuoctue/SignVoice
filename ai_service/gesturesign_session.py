@@ -12,13 +12,6 @@ import cv2
 import numpy as np
 
 
-def enabled():
-    value = os.getenv('AI_WORD_GESTURESIGN', '1')
-    if value not in ('0', '1'):
-        raise ValueError('AI_WORD_GESTURESIGN must be 0 or 1')
-    return value == '1'
-
-
 def bundle_info():
     return json.loads(Path(__file__).with_name('gesturesign_bundle.json').read_text(encoding='utf-8'))
 
@@ -95,7 +88,7 @@ class WordSession:
         hands = np.full((2, 21, 3), np.nan, np.float32)
         labels, landmarks = observation['handedness'], observation['landmarks']
         if len(labels) == 2 and labels[0] == labels[1]:
-            # Match ensemble wrist-x order on collisions, keeping input order for ties.
+            # Use wrist-x order on collisions, keeping input order for ties.
             hands[:] = sorted(landmarks, key=lambda points: points[0][0])
         else:
             for side, points in zip(labels, landmarks):
@@ -130,7 +123,7 @@ class WordSession:
         pass
 
     def drain_diagnostics(self):
-        return dict(records=[], recorded_batches=0, truncated=False, reason='GestureSign uses frame timing, not TCN feature replay')
+        return dict(records=[], recorded_batches=0, truncated=False, reason='GestureSign uses frame timing')
 
     def close(self):
         if self.return_to_pool is not None:

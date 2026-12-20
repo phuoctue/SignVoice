@@ -50,7 +50,7 @@ class _Sink implements WebSocketSink {
         jsonEncode({
           'type': 'ready',
           'stream_protocol': 2,
-          'word_classes': 144,
+          'word_classes': 208,
           ...channel.capabilities,
         }),
       );
@@ -236,11 +236,11 @@ void main() {
       jsonEncode({
         'type': 'segment_result',
         'segment_id': 1,
-        'confirmed': 'bạn',
+        'confirmed': 'con mèo',
       }),
     );
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('camera-candidate-bạn')), findsOneWidget);
+    expect(find.byKey(const ValueKey('camera-candidate-con mèo')), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -497,21 +497,21 @@ void main() {
     await sample(3200);
     expect(sent(), [3200]);
     socket.events.add(
-      jsonEncode({'type': 'result', 'timestamp_ms': 2900, 'confirmed': 'cá'}),
+      jsonEncode({'type': 'result', 'timestamp_ms': 2900, 'confirmed': 'kẹo'}),
     );
     socket.events.add(
       jsonEncode({
         'type': 'result',
         'timestamp_ms': 3200,
         'candidates': [
-          {'label': 'rau', 'score': .49},
+          {'label': 'phở', 'score': .49},
         ],
       }),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 2750));
-    expect(find.byKey(const ValueKey('camera-candidate-cá')), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('camera-candidate-rau')));
+    expect(find.byKey(const ValueKey('camera-candidate-kẹo')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('camera-candidate-phở')));
     await tester.pump();
     expect(socket.events.isClosed, isTrue);
     socket = sockets.last;
@@ -532,14 +532,14 @@ void main() {
     await tester.pump();
     expect(sent(), [3200, 9150, 12050]);
     socket.events.add(
-      jsonEncode({'type': 'result', 'timestamp_ms': 12150, 'confirmed': 'cá'}),
+      jsonEncode({'type': 'result', 'timestamp_ms': 12150, 'confirmed': 'kẹo'}),
     );
     socket.events.add(
       jsonEncode({'type': 'result', 'timestamp_ms': 12050, 'confirmed': 'gạo'}),
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('camera-candidate-gạo')), findsOneWidget);
-    expect(find.byKey(const ValueKey('camera-candidate-cá')), findsNothing);
+    expect(find.byKey(const ValueKey('camera-candidate-kẹo')), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -573,15 +573,15 @@ void main() {
         'events': [],
         'hands': 1,
         'candidates': [
-          {'label': 'rau', 'score': .49},
-          {'label': 'cá', 'score': .4},
+          {'label': 'phở', 'score': .49},
+          {'label': 'kẹo', 'score': .4},
           {'label': 'gạo', 'score': .1},
         ],
       }),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 3150));
-    final candidate = find.byKey(const ValueKey('camera-candidate-rau'));
+    final candidate = find.byKey(const ValueKey('camera-candidate-phở'));
     expect(candidate, findsOneWidget);
 
     var now = 6150;
@@ -605,7 +605,7 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
     await sample(6270, 6300);
     await sample(6600, 6630);
-    final word = find.widgetWithText(InputChip, 'rau');
+    final word = find.widgetWithText(InputChip, 'phở');
     expect(word, findsNothing);
     expect(candidate, findsOneWidget);
     await sample(6969, 6999);
@@ -750,8 +750,8 @@ void main() {
         'confirmed': null,
         'hands': 1,
         'candidates': [
-          {'label': 'rau', 'score': .6},
-          {'label': 'cá', 'score': .3},
+          {'label': 'phở', 'score': .6},
+          {'label': 'kẹo', 'score': .3},
           {'label': 'gạo', 'score': .1},
         ],
       }),
@@ -761,7 +761,7 @@ void main() {
     }
     // A slow host may have retried an unacknowledged capture observation.
     final captureMessages = socket.sent.length;
-    expect(find.byKey(const ValueKey('camera-candidate-cá')), findsNothing);
+    expect(find.byKey(const ValueKey('camera-candidate-kẹo')), findsNothing);
     await tester.pump(const Duration(seconds: 3));
     await tester.pump(const Duration(milliseconds: 200));
     for (final n in ['1', '2', '3']) {
@@ -772,14 +772,14 @@ void main() {
       tester.getRect(find.byKey(const ValueKey('camera-candidate-gạo'))).right,
       lessThanOrEqualTo(360),
     );
-    expect(find.text('cá'), findsNothing);
+    expect(find.text('kẹo'), findsNothing);
     for (var ms = 6300; ms < 7000; ms += 100) {
       await sample(ms);
     }
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     await sample(7000);
     expect(count(), '3');
-    expect(find.text('cá'), findsOneWidget);
+    expect(find.text('kẹo'), findsOneWidget);
     expect(socket.sent, hasLength(captureMessages));
     await tester.pump(const Duration(seconds: 8));
     expect(find.textContaining('Chưa nhận diện được'), findsOneWidget);
@@ -1048,12 +1048,12 @@ void main() {
       same(painted.painter),
     );
     expect(find.text('Đang khởi tạo bộ dò tay…'), findsNothing);
-    expect(find.text('rau'), findsNothing);
+    expect(find.text('phở'), findsNothing);
     channel.events.add(
       jsonEncode({
         'type': 'result',
         'hands': 1,
-        'confirmed': 'rau',
+        'confirmed': 'phở',
         'status': 'confirmed',
         'landmarks': [],
         'events': [],
@@ -1062,7 +1062,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 3200));
-    expect(find.text('rau'), findsOneWidget);
+    expect(find.text('phở'), findsOneWidget);
     // A delayed remote result cannot resurrect stale local joints.
     channel.events.add(
       jsonEncode({
@@ -1084,7 +1084,7 @@ void main() {
     channel.events.addError(StateError('connection lost'));
     await tester.pump();
     await tester.pump();
-    expect(find.text('rau'), findsOneWidget);
+    expect(find.text('phở'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     expect(camera.closed, isTrue);
@@ -1173,9 +1173,9 @@ void main() {
         expect(channel.sent.single['vision'], isFalse);
         final label = mode == 'digits'
             ? '3'
-            : mode == 'letters'
+            : mode != 'words'
             ? 'a'
-            : 'rau';
+            : 'phở';
         channel.events.add(
           jsonEncode({
             'type': 'result',
