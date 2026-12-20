@@ -14,7 +14,15 @@ async function run() {
   try {
     const context = await browser.newContext();
     await prepareContext(context);
+    await context.addInitScript(() => {
+      window.sentenceReadings = [];
+      Object.defineProperty(window, "speechSynthesis", {value: {
+        getVoices: () => [], cancel() {},
+        speak(reading) { window.sentenceReadings.push([reading.text, reading.lang]); },
+      }});
+    });
     await context.route("**/sign-ai/v1/compose", route => route.fulfill({json: {text: "Xin chào.", used_lm: true, status: "punctuated"}}));
+    await context.route("**/api/v1/sign-translate", route => route.fulfill({json: {success: true, data: {text: "I want to learn."}}}));
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
@@ -40,6 +48,32 @@ async function run() {
     await page.keyboard.press("Escape");
     console.log("PASS real DOM: draft survives visibility and both language settings");
 
+    page.once("dialog", dialog => dialog.accept());
+    await page.getByRole("button", {name: "Translate to English", exact: true}).click();
+    await page.getByText("I want to learn.", {exact: true}).waitFor();
+    const play = page.getByRole("button", {name: "Play speech", exact: true});
+    await play.click();
+    assert.deepEqual(await page.evaluate(() => window.sentenceReadings), [["I want to learn.", "en-US"], ["I want to learn.", "en-US"]]);
+    await editor.fill("Tôi muốn học thêm.");
+    await play.click();
+    assert.deepEqual(await page.evaluate(() => window.sentenceReadings.at(-1)), ["Tôi muốn học thêm.", "vi-VN"]);
+    await page.getByText("This text is in Vietnamese. Reading it in Vietnamese.", {exact: true}).waitFor();
+    await editor.fill("Tôi muốn học.");
+    console.log("PASS real DOM: English replay and stale translation fallback use the correct text and language");
+
+    for (const cancel of ["button", "escape"]) {
+      await page.getByTestId("camera-mode-trigger").click();
+      await settings.getByRole("button", {name: "ASL", exact: true}).click();
+      const confirmation = page.getByRole("dialog", {name: "Clear sentence", exact: true});
+      if (cancel === "button") await confirmation.getByRole("button", {name: "Cancel", exact: true}).click();
+      else await page.keyboard.press("Escape");
+      await confirmation.waitFor({state: "detached"});
+      assert.equal(await editor.inputValue(), "Tôi muốn học.");
+      assert.equal(await page.locator(".camera-chips button").count(), 1);
+      assert.equal(await page.getByTestId("camera-mode-trigger").evaluate(el => el === document.activeElement), true);
+    }
+    console.log("PASS real DOM: sign source Cancel/Escape preserve draft and chips and restore focus");
+
     const clear = page.getByRole("button", {name: "Clear sentence", exact: true});
     for (const cancel of ["button", "escape"]) {
       await clear.click();
@@ -59,8 +93,22 @@ async function run() {
     assert.equal(await page.locator("#camera-result-heading").evaluate(el => Boolean(el.closest("[inert]"))), false);
     assert.equal(await clear.count(), 0);
     assert.equal(await editor.count(), 0);
-    assert.deepEqual(errors, []);
     console.log("PASS real DOM: Cancel/Escape restore trigger; confirm restores heading after inert cleanup");
+    await page.reload();
+    await page.getByRole("button", {name: "Allow camera", exact: true}).click();
+    await page.getByTestId("camera-result").filter({hasText: "xin chào"}).waitFor();
+    await page.getByRole("button", {name: "Add to sentence", exact: true}).click();
+    await page.getByRole("button", {name: "Translate sentence", exact: true}).click();
+    await editor.fill("Bản nháp.");
+    await page.getByTestId("camera-mode-trigger").click();
+    await settings.getByRole("button", {name: "ASL", exact: true}).click();
+    await page.getByRole("dialog", {name: "Clear sentence", exact: true}).getByRole("button", {name: "Clear", exact: true}).click();
+    assert.equal(await editor.count(), 0);
+    assert.equal(await page.locator(".camera-chips button").count(), 0);
+    await page.getByTestId("camera-mode-trigger").click();
+    assert.equal(await settings.getByRole("button", {name: "ASL", exact: true}).getAttribute("aria-pressed"), "true");
+    console.log("PASS real DOM: confirmed sign source change clears draft and chips and selects ASL");
+    assert.deepEqual(errors, []);
   } finally {
     await browser.close();
   }

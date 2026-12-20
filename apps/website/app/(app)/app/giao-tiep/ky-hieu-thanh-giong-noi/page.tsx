@@ -106,6 +106,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
   const [translated, setTranslated] = useState("");
   const [composed, setComposed] = useState<string | null>(null);
   const [clearOpen, setClearOpen] = useState(false);
+  const [pendingSignLanguage, setPendingSignLanguage] = useState<SignLanguage | null>(null);
   const clearCancel = useRef<HTMLButtonElement>(null);
   const clearReturnFocus = useRef<HTMLElement | null>(null);
   const [translationMessage, setTranslationMessage] = useState("");
@@ -278,6 +279,18 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
     conversation.forget();
     clearTranslation();
     setWords(next);
+  }
+
+  function cancelClear() {
+    setClearOpen(false);
+    setPendingSignLanguage(null);
+  }
+
+  function changeSignLanguage(value: SignLanguage) {
+    camera.stop();
+    changeSentence([]);
+    setSpeechError("");
+    setSignLanguage(value);
   }
 
   function addWord(word: string, focusResult = false) {
@@ -526,10 +539,12 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
                                 disabled={requesting || status === "expired" || conversation.saving}
                                 onClick={() => {
                                   if (selected) return;
-                                  camera.stop();
-                                  changeSentence([]);
-                                  setSpeechError("");
-                                  setSignLanguage(value);
+                                  if (sentence.length || composed !== null) {
+                                    clearReturnFocus.current = modeMenuTrigger.current;
+                                    setPendingSignLanguage(value);
+                                    closeModeMenu(false);
+                                    setClearOpen(true);
+                                  } else changeSignLanguage(value);
                                 }}
                               >
                                 {selected && <Check size={15} aria-hidden="true" />}
@@ -826,12 +841,17 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
           </div>}
           {speechError && <p className="comm-alert" role="alert">{speechError}</p>}
 
-          <ModalDialog open={clearOpen} onClose={() => setClearOpen(false)} ariaLabel={c("clearSentence")} initialFocusRef={clearCancel} returnFocusRef={clearReturnFocus}>
+          <ModalDialog open={clearOpen} onClose={cancelClear} ariaLabel={c("clearSentence")} initialFocusRef={clearCancel} returnFocusRef={clearReturnFocus}>
             <h2>{c("clearSentence")}</h2>
             <p>{c("clearSentenceConfirm")}</p>
             <div className="camera-result-footer">
-              <button ref={clearCancel} type="button" className="comm-btn comm-btn-outline" onClick={() => setClearOpen(false)}>{c("cancelClearSentence")}</button>
-              <button type="button" className="comm-btn comm-btn-primary" onClick={() => { clearReturnFocus.current = resultHeading.current; changeSentence([]); setClearOpen(false); }}>{c("confirmClearSentence")}</button>
+              <button ref={clearCancel} type="button" className="comm-btn comm-btn-outline" onClick={cancelClear}>{c("cancelClearSentence")}</button>
+              <button type="button" className="comm-btn comm-btn-primary" onClick={() => {
+                clearReturnFocus.current = pendingSignLanguage ? modeMenuTrigger.current : resultHeading.current;
+                if (pendingSignLanguage) changeSignLanguage(pendingSignLanguage);
+                else changeSentence([]);
+                cancelClear();
+              }}>{c("confirmClearSentence")}</button>
             </div>
           </ModalDialog>
           {composed !== null && phrase && status !== "expired" && <label className="camera-translation">
@@ -845,7 +865,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
           {hasUnmappedGloss && <p role="status">{c("unmappedAslGloss")}</p>}
           {translationMessage && <p role="status">{translationMessage}</p>}
           <div className="camera-result-footer">
-            <button type="button" className="comm-btn comm-btn-primary camera-footer-primary" disabled={!phrase || hasUnmappedGloss || (composed !== null && !composed.trim())} onClick={() => composed !== null ? speak(composed, "vi") : speakWords(sentence)}>
+            <button type="button" className="comm-btn comm-btn-primary camera-footer-primary" disabled={!phrase || hasUnmappedGloss || (composed !== null && !composed.trim())} onClick={() => composed !== null ? (voiceLanguage === "en" && translated ? speak(translated, "en") : speak(composed, "vi")) : speakWords(sentence)}>
               <Volume2 size={16} aria-hidden="true" />{c("playSpeech")}</button>
             <button type="button" className="comm-btn comm-btn-outline" disabled={!phrase || (composed !== null && !composed.trim()) || conversation.saving} data-testid="communicate-save-history"
               onClick={() => void conversation.save(composed?.trim() ?? phrase)}>

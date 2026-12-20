@@ -134,6 +134,61 @@ test("ASL glosses are mapped to Vietnamese before compose and Gemini receives Vi
   await translation;
 });
 
+test("English replay uses the current translation; editing invalidates it and explains Vietnamese fallback", async () => {
+  const view = page({label: "xin chào"}, new Map([["signvoice.camera-settings:account", JSON.stringify({voiceLanguage: "en", translationLanguage: "en"})]]));
+  const compose = view.click("translateSentence");
+  view.resolve({text: "Xin chào.", used_lm: true});
+  await compose;
+  const translation = view.click("translateComposedSentence");
+  view.resolve("Hello");
+  await translation;
+  view.click("playSpeech");
+  assert.deepEqual(view.readings.map(r => [r.text, r.lang]), [["Hello", "en-US"], ["Hello", "en-US"]]);
+  view.find(view.render(), n => n.type === "textarea")?.props.onChange?.({currentTarget: {value: "Tôi học."}});
+  view.click("playSpeech");
+  assert.deepEqual(view.readings.at(-1) && [view.readings.at(-1)?.text, view.readings.at(-1)?.lang], ["Tôi học.", "vi-VN"]);
+  assert.ok(view.find(view.render(), n => n.props.children === "usingVietnameseVoice"));
+  const pending = view.click("translateComposedSentence");
+  view.resolve("I study.");
+  await pending;
+  view.click("recognitionSettings");
+  const groups: Node[] = [];
+  view.find(view.render(), n => { if (n.type === "fieldset") groups.push(n); return false; });
+  view.find(groups.at(-1), n => n.type === "button" && (n.props as Record<string, unknown>).lang === "vi")?.props.onClick?.();
+  view.click("playSpeech");
+  assert.equal(view.readings.at(-1)?.lang, "vi-VN");
+});
+
+test("switching sign source requires confirmation; Cancel and Escape keep the edited draft and chips", async () => {
+  let stopped = 0;
+  const view = page({label: "xin chào", stop() { stopped++; }});
+  const compose = view.click("translateSentence");
+  view.resolve({text: "Xin chào.", used_lm: true});
+  await compose;
+  view.find(view.render(), n => n.type === "textarea")?.props.onChange?.({currentTarget: {value: "Tôi học."}});
+  for (const cancel of ["button", "escape"]) {
+    view.click("recognitionSettings");
+    view.click("ASL");
+    const dialog = view.find(view.render(), n => n.type === "modal");
+    assert.equal(dialog?.props.open, true);
+    if (cancel === "button") view.click("cancelClearSentence");
+    else dialog?.props.onClose?.();
+    assert.equal(view.find(view.render(), n => n.type === "textarea")?.props.value, "Tôi học.");
+    assert.ok(view.find(view.find(view.render(), n => n.props.className === "camera-chips"), n => n.type === "button"));
+    assert.equal(stopped, 0);
+  }
+  view.click("recognitionSettings");
+  view.click("ASL");
+  view.click("confirmClearSentence");
+  assert.equal(stopped, 1);
+  assert.equal(view.find(view.render(), n => n.type === "textarea"), undefined);
+  assert.ok(view.find(view.render(), n => n.props.children === "noWordsYetPressAddToSentenceToBuild"));
+  view.click("recognitionSettings");
+  const selectedAsl = view.find(view.render(), n => n.type === "button" && JSON.stringify(n.props.children).includes('"ASL"'));
+  assert.ok(selectedAsl);
+  assert.equal((selectedAsl.props as Record<string, unknown>)["aria-pressed"], true);
+});
+
 test("unmapped ASL glosses stay marked with a notice until replaced with Vietnamese", async () => {
   const view = page({label: "unmapped-gloss"}, new Map([["signvoice.camera-settings:account", JSON.stringify({signLanguage: "asl", translationLanguage: "en"})]]));
   await view.click("translateSentence");
